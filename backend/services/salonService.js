@@ -53,6 +53,24 @@ export async function creerSalon(pseudonyme) {
   }
 }
 
+// Rejoindre un salon
+export async function rejoindreSalon(idSalle, pseudonyme) {
+  const idParticipant = randomUUID();
+
+  await pool.query(
+    `INSERT INTO participant_salon
+     (id_salle, id_participant, pseudonyme, est_createur)
+     VALUES ($1, $2, $3, $4)`,
+    [idSalle, idParticipant, pseudonyme, false]
+  );
+
+  return {
+    idSalle,
+    idParticipant,
+    pseudonyme,
+  };
+}
+
 // Rechercher un salon
 export async function trouverSalon(idSalle) {
   const result = await pool.query(
@@ -60,6 +78,18 @@ export async function trouverSalon(idSalle) {
      FROM salon
      WHERE id_salle = $1`,
     [idSalle]
+  );
+
+  return result.rows[0] || null;
+}
+
+// Rechercher un salon avec son code d'invitation
+export async function trouverSalonParCode(codeInvitation) {
+  const result = await pool.query(
+    `SELECT id_salle, code_invitation
+     FROM salon
+     WHERE code_invitation = $1`,
+    [codeInvitation]
   );
 
   return result.rows[0] || null;
