@@ -6,7 +6,15 @@ import {
 // Créer un salon
 export async function creerSalonController(req, res) {
   try {
-    const salon = await creerSalon();
+    const { pseudonyme } = req.body;
+
+    if (!pseudonyme || pseudonyme.trim() === "") {
+      return res.status(400).json({
+        message: "Veuillez saisir un pseudonyme.",
+      });
+    }
+
+    const salon = await creerSalon(pseudonyme.trim());
 
     res.status(201).json({
       message: "Salon créé avec succès !",

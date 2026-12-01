@@ -7,6 +7,7 @@ import './App.css'
 function App() {
   const [message, setMessage] = useState("Connexion au serveur...")
   const [salon, setSalon] = useState(null)
+  const [pseudonyme, setPseudonyme] = useState("")
   const [erreur, setErreur] = useState("")
 
   // Vérifier la connexion au backend avec Axios
@@ -45,9 +46,15 @@ function App() {
   async function creerSalon() {
     setErreur("")
 
+    if (pseudonyme.trim() === "") {
+      setErreur("Veuillez saisir un pseudonyme.")
+      return
+    }
+
     try {
       const response = await axios.post(
-        "http://localhost:3000/api/salons"
+        "http://localhost:3000/api/salons",
+          { pseudonyme }
       )
 
       setSalon(response.data.salon)
@@ -64,11 +71,21 @@ function App() {
       </h1>
 
       <p className="text-xl text-white mb-8">{message}</p>
+       
+      <input
+        type="text"
+        placeholder="Entre ton pseudonyme"
+        value={pseudonyme}
+        onChange={(e) => setPseudonyme(e.target.value)}
+        className="text-white bg-gray-700 p-3 rounded-lg mb-4"
+      />
+
 
       <button
         onClick={creerSalon}
         className="bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-6 rounded-lg"
       >
+        
         Créer un salon
       </button>
 

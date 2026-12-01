@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import pool from "../config/db.js";
 
 // Créer un salon
-export async function creerSalon() {
+export async function creerSalon(pseudonyme) {
   const idSalle = randomUUID();
   const codeInvitation = randomUUID().slice(0, 8);
+  const idParticipant = randomUUID();
 
   const client = await pool.connect();
 
@@ -16,6 +17,14 @@ export async function creerSalon() {
       `INSERT INTO salon (id_salle, code_invitation)
        VALUES ($1, $2)`,
       [idSalle, codeInvitation]
+    );
+
+    // Enregistrer le créateur
+    await client.query(
+      `INSERT INTO participant_salon
+       (id_salle, id_participant, pseudonyme, est_createur)
+       VALUES ($1, $2, $3, $4)`,
+      [idSalle, idParticipant, pseudonyme, true]
     );
 
     // Créer sa playlist
