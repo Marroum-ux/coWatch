@@ -57,6 +57,32 @@ export async function verifierSalonController(req, res) {
   }
 }
 
+// Vérifier un salon avec son code d'invitation
+export async function verifierSalonParCodeController(req, res) {
+  try {
+    const { codeInvitation } = req.params;
+
+    const salon = await trouverSalonParCode(codeInvitation);
+
+    if (!salon) {
+      return res.status(404).json({
+        message: "Salon introuvable.",
+      });
+    }
+
+    res.status(200).json({
+      message: "Salon trouvé !",
+      salon,
+    });
+  } catch (error) {
+    console.error("Erreur recherche salon :", error.message);
+
+    res.status(500).json({
+      message: "Impossible de vérifier le salon.",
+    });
+  }
+}
+
 // Rejoindre un salon
 export async function rejoindreSalonController(req, res) {
   try {

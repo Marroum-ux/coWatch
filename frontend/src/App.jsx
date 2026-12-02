@@ -1,7 +1,8 @@
 
 import { useState, useEffect } from 'react'
-import axios from "axios"
-import socket from "./services/socket"
+import axios from 'axios'
+import socket from './services/socket'
+import { EVENEMENTS } from './services/evenements'
 import './App.css'
 import { Routes, Route } from 'react-router-dom'
 import RejoindreSalon from './pages/RejoindreSalon'
@@ -11,8 +12,8 @@ function App() {
   const [salon, setSalon] = useState(null)
   const [pseudonyme, setPseudonyme] = useState("")
   const [erreur, setErreur] = useState("")
+  const [messageSocket, setMessageSocket] = useState("")
 
-  // Vérifier la connexion au backend avec Axios
   useEffect(() => {
     axios
       .get("http://localhost:3000/api/health")
@@ -25,7 +26,6 @@ function App() {
       })
   }, [])
 
-  // Connexion Socket.IO
   useEffect(() => {
     socket.connect()
 
@@ -47,6 +47,7 @@ function App() {
   // Créer un salon
   async function creerSalon() {
     setErreur("")
+    setMessageSocket("")
 
     if (pseudonyme.trim() === "") {
       setErreur("Veuillez saisir un pseudonyme.")
@@ -56,18 +57,49 @@ function App() {
     try {
       const response = await axios.post(
         "http://localhost:3000/api/salons",
-          { pseudonyme }
+        { pseudonyme: pseudonyme.trim() }
       )
 
-      setSalon(response.data.salon)
+      const nouveauSalon = response.data.salon
+      setSalon(nouveauSalon)
+
+      // Connecter le créateur à sa room Socket.IO
+      function rejoindreRoom() {
+        socket.emit(
+          EVENEMENTS.SALON_REJOINDRE,
+          {
+            salonId: nouveauSalon.idSalle,
+            idParticipant: nouveauSalon.idParticipant,
+          },
+          (resultat) => {
+            if (resultat.ok) {
+              setMessageSocket("Tu as rejoint ton salon en temps réel !")
+            } else {
+              setErreur("Impossible de rejoindre le salon en temps réel.")
+            }
+          }
+        )
+      }
+
+      if (socket.connected) {
+        rejoindreRoom()
+      } else {
+        socket.connect()
+
+        socket.once("connect", rejoindreRoom)
+
+        socket.once("connect_error", (error) => {
+          console.error(error)
+          setErreur("Connexion Socket.IO impossible.")
+        })
+      }
+
     } catch (error) {
       console.error(error)
       setErreur("Impossible de créer le salon.")
     }
-
-
-
   }
+
   // Copier le lien d'invitation
   async function copierLien() {
     const lien = `${window.location.origin}/rejoindre/${salon.codeInvitation}`
@@ -83,7 +115,6 @@ function App() {
 
   return (
     <Routes>
-      {/* Page d'accueil : créer un salon */}
       <Route
         path="/"
         element={
@@ -114,8 +145,10 @@ function App() {
                 <h2 className="text-2xl font-bold mb-3">
                   Salon créé !
                 </h2>
-                <p >Identifiant : {salon.idSalle}</p>
+
+                <p>Identifiant : {salon.idSalle}</p>
                 <p>Code d'invitation : {salon.codeInvitation}</p>
+
                 <button
                   onClick={copierLien}
                   className="bg-pink-500 hover:bg-pink-600 text-white font-bold py-2 px-4 rounded-lg mt-4"
@@ -125,6 +158,10 @@ function App() {
               </div>
             )}
 
+            {messageSocket && (
+              <p className="text-green-400 mt-4">{messageSocket}</p>
+            )}
+
             {erreur && (
               <p className="text-red-400 mt-4">{erreur}</p>
             )}
@@ -132,7 +169,6 @@ function App() {
         }
       />
 
-      {/* Page pour rejoindre un salon */}
       <Route
         path="/rejoindre/:codeInvitation"
         element={<RejoindreSalon />}

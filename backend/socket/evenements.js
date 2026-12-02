@@ -56,6 +56,4 @@ const roomDuSalon = (salonId) => `salon:${salonId}`;
 // Clé localStorage où le frontend range l'identité d'un salon
 const cleStockage = (salonId) => `cowatch:${salonId}`;
 
-module.exports = { EVENEMENTS, ACTIONS_VIDEO, ERREURS, LIMITES, roomDuSalon, cleStockage };
-// Côté frontend (Vite/React) remplacer la ligne ci-dessus par :
-// export { EVENEMENTS, ACTIONS_VIDEO, ERREURS, LIMITES, roomDuSalon, cleStockage };
+export { EVENEMENTS, ACTIONS_VIDEO, ERREURS, LIMITES, roomDuSalon, cleStockage };

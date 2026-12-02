@@ -1,32 +1,66 @@
-// backend/socket/salonHandler.js  (membre 1) – salon:rejoindre
-const { EVENEMENTS, ERREURS, roomDuSalon } = require('./evenements');
-const ident = require('../services/identiteService');
-const { etatPourEnvoi } = require('./videoHandler');
+import {
+  EVENEMENTS,
+  ERREURS,
+  roomDuSalon,
+} from './evenements.js';
 
-function enregistrer(io, socket) {
+import {
+  trouverSalon,
+  trouverParticipantDansSalon,
+} from '../services/salonService.js';
+
+export function enregistrer(io, socket) {
   socket.on(EVENEMENTS.SALON_REJOINDRE, async (donnees = {}, cb = () => {}) => {
     try {
-      const { salonId, jeton } = donnees;
-      if (typeof salonId !== 'string' || !(await ident.salonExiste(salonId))) {
-        return cb({ ok: false, erreur: ERREURS.SALON_INTROUVABLE });
+      const { salonId, idParticipant } = donnees;
+
+      // Vérifier que le salon existe
+      const salon = await trouverSalon(salonId);
+
+      if (!salon) {
+        return cb({
+          ok: false,
+          erreur: ERREURS.SALON_INTROUVABLE,
+        });
       }
-      let resultat = jeton ? await ident.trouverParJeton(salonId, jeton) : null;
-      if (resultat) {
-        resultat = { participant: resultat, jeton };
-      } else {
-        const pseudo = ident.validerPseudo(donnees.pseudonyme);
-        if (!pseudo) return cb({ ok: false, erreur: ERREURS.PSEUDO_INVALIDE });
-        resultat = await ident.rejoindreSalon(salonId, pseudo, null);
+
+      // Vérifier que le participant appartient au salon
+      const participant = await trouverParticipantDansSalon(
+        salonId,
+        idParticipant
+      );
+
+      if (!participant) {
+        return cb({
+          ok: false,
+          erreur: ERREURS.JETON_INVALIDE,
+        });
       }
+
+      // Enregistrer les informations sur la connexion
       socket.data.salonId = salonId;
-      socket.data.participant = resultat.participant;
+      socket.data.participant = {
+        idParticipant: participant.id_participant,
+        pseudonyme: participant.pseudonyme,
+        estCreateur: participant.est_createur,
+      };
+
+      // Faire entrer le participant dans la room Socket.IO
       await socket.join(roomDuSalon(salonId));
-      cb({ ok: true, jeton: resultat.jeton, participant: resultat.participant,
-           etatVideo: etatPourEnvoi(salonId), participants: [] /* rempli par le membre 3 */ });
-    } catch (e) {
-      console.error(e);
-      cb({ ok: false, erreur: ERREURS.ERREUR_SERVEUR });
+
+      // Confirmer la connexion
+      cb({
+        ok: true,
+        participant: socket.data.participant,
+      });
+
+    } catch (error) {
+      console.error("Erreur lors de la connexion au salon :", error);
+
+      cb({
+        ok: false,
+        erreur: ERREURS.ERREUR_SERVEUR,
+      });
     }
   });
 }
-module.exports = { enregistrer };

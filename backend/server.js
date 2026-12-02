@@ -6,6 +6,7 @@ import "dotenv/config";
 import pool from "./config/db.js";
 import salonRoutes from "./routes/salonRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
+import { enregistrer as enregistrerSalon } from "./socket/salonHandler.js";
 
 
 const app = express();
@@ -25,6 +26,9 @@ const io = new Server(server, {
 
 io.on("connection", (socket) => {
   console.log("Client connected:", socket.id);
+
+  // Enregistrer les événements du salon
+  enregistrerSalon(io, socket);
 
   socket.on("disconnect", () => {
     console.log("Client disconnected:", socket.id);

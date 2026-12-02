@@ -44,6 +44,7 @@ export async function creerSalon(pseudonyme) {
     return {
       idSalle,
       codeInvitation,
+      idParticipant
     };
   } catch (error) {
     await client.query("ROLLBACK");
@@ -90,6 +91,18 @@ export async function trouverSalonParCode(codeInvitation) {
      FROM salon
      WHERE code_invitation = $1`,
     [codeInvitation]
+  );
+
+  return result.rows[0] || null;
+}
+
+// Vérifier qu'un participant appartient à un salon
+export async function trouverParticipantDansSalon(idSalle, idParticipant) {
+  const result = await pool.query(
+    `SELECT id_participant, id_salle, pseudonyme, est_createur
+     FROM participant_salon
+     WHERE id_salle = $1 AND id_participant = $2`,
+    [idSalle, idParticipant]
   );
 
   return result.rows[0] || null;
