@@ -1,8 +1,6 @@
-
+import EspaceSalon from './components/EspaceSalon'
 import { useState, useEffect } from 'react'
 import axios from 'axios'
-import socket from './services/socket'
-import { EVENEMENTS } from './services/evenements'
 import './App.css'
 import { Routes, Route } from 'react-router-dom'
 import RejoindreSalon from './pages/RejoindreSalon'
@@ -12,7 +10,6 @@ function App() {
   const [salon, setSalon] = useState(null)
   const [pseudonyme, setPseudonyme] = useState("")
   const [erreur, setErreur] = useState("")
-  const [messageSocket, setMessageSocket] = useState("")
 
   useEffect(() => {
     axios
@@ -26,79 +23,32 @@ function App() {
       })
   }, [])
 
-  useEffect(() => {
-    socket.connect()
 
-    socket.on("connect", () => {
-      console.log("Connecté au serveur Socket.IO :", socket.id)
-    })
-
-    socket.on("disconnect", () => {
-      console.log("Déconnecté du serveur Socket.IO")
-    })
-
-    return () => {
-      socket.off("connect")
-      socket.off("disconnect")
-      socket.disconnect()
-    }
-  }, [])
 
   // Créer un salon
-  async function creerSalon() {
-    setErreur("")
-    setMessageSocket("")
+ 
+async function creerSalon() {
+  setErreur("")
 
-    if (pseudonyme.trim() === "") {
-      setErreur("Veuillez saisir un pseudonyme.")
-      return
-    }
-
-    try {
-      const response = await axios.post(
-        "http://localhost:3000/api/salons",
-        { pseudonyme: pseudonyme.trim() }
-      )
-
-      const nouveauSalon = response.data.salon
-      setSalon(nouveauSalon)
-
-      // Connecter le créateur à sa room Socket.IO
-      function rejoindreRoom() {
-        socket.emit(
-          EVENEMENTS.SALON_REJOINDRE,
-          {
-            salonId: nouveauSalon.idSalle,
-            idParticipant: nouveauSalon.idParticipant,
-          },
-          (resultat) => {
-            if (resultat.ok) {
-              setMessageSocket("Tu as rejoint ton salon en temps réel !")
-            } else {
-              setErreur("Impossible de rejoindre le salon en temps réel.")
-            }
-          }
-        )
-      }
-
-      if (socket.connected) {
-        rejoindreRoom()
-      } else {
-        socket.connect()
-
-        socket.once("connect", rejoindreRoom)
-
-        socket.once("connect_error", (error) => {
-          console.error(error)
-          setErreur("Connexion Socket.IO impossible.")
-        })
-      }
-
-    } catch (error) {
-      console.error(error)
-      setErreur("Impossible de créer le salon.")
-    }
+  if (pseudonyme.trim() === "") {
+    setErreur("Veuillez saisir un pseudonyme.")
+    return
   }
+
+  try {
+    const response = await axios.post(
+      "http://localhost:3000/api/salons",
+      { pseudonyme: pseudonyme.trim() }
+    )
+
+    const nouveauSalon = response.data.salon
+    setSalon(nouveauSalon)
+
+  } catch (error) {
+    console.error(error)
+    setErreur("Impossible de créer le salon.")
+  }
+}
 
   // Copier le lien d'invitation
   async function copierLien() {
@@ -158,9 +108,13 @@ function App() {
               </div>
             )}
 
-            {messageSocket && (
-              <p className="text-green-400 mt-4">{messageSocket}</p>
-            )}
+{salon && (
+  <EspaceSalon
+    key={salon.idSalle}
+    salonId={salon.idSalle}
+    idParticipant={salon.idParticipant}
+  />
+)}
 
             {erreur && (
               <p className="text-red-400 mt-4">{erreur}</p>

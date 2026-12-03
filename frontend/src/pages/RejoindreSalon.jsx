@@ -2,13 +2,13 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
 import axios from 'axios'
-import socket from '../services/socket'
-import { EVENEMENTS } from '../services/evenements'
+import EspaceSalon from '../components/EspaceSalon'
+
 
 function RejoindreSalon() {
   const [pseudonyme, setPseudonyme] = useState("")
   const [erreur, setErreur] = useState("")
-  const [message, setMessage] = useState("")
+  const [participant, setParticipant] = useState(null)
   const [salonExiste, setSalonExiste] = useState(null)
   const { codeInvitation } = useParams()
 
@@ -36,68 +36,33 @@ function RejoindreSalon() {
   }, [codeInvitation])
 
   // Rejoindre un salon
-  async function rejoindre() {
-    setErreur("")
-    setMessage("")
 
-    if (pseudonyme.trim() === "") {
-      setErreur("Veuillez saisir un pseudonyme.")
-      return
-    }
+async function rejoindre() {
+  setErreur("")
 
-    try {
-      // Enregistrer le participant dans la base de données
-      const response = await axios.post(
-        `http://localhost:3000/api/salons/code/${codeInvitation}/rejoindre`,
-        { pseudonyme: pseudonyme.trim() }
-      )
-
-      const participant = response.data.participant
-
-      // Envoyer l'événement lorsque Socket.IO est connecté
-      function envoyerEvenement() {
-        socket.emit(
-          EVENEMENTS.SALON_REJOINDRE,
-          {
-            salonId: participant.idSalle,
-            idParticipant: participant.idParticipant,
-          },
-          (resultat) => {
-            if (resultat.ok) {
-              setMessage("Vous avez rejoint le salon avec succès !")
-            } else {
-              setErreur(
-                "Impossible de rejoindre le salon en temps réel."
-              )
-            }
-          }
-        )
-      }
-
-      if (socket.connected) {
-        envoyerEvenement()
-      } else {
-        socket.connect()
-
-        socket.once("connect", () => {
-          envoyerEvenement()
-        })
-
-        socket.once("connect_error", (error) => {
-          console.error("Erreur Socket.IO :", error)
-          setErreur("Connexion au serveur en temps réel impossible.")
-        })
-      }
-
-    } catch (error) {
-      console.error(error)
-
-      setErreur(
-        error.response?.data?.message ||
-        "Impossible de rejoindre le salon."
-      )
-    }
+  if (pseudonyme.trim() === "") {
+    setErreur("Veuillez saisir un pseudonyme.")
+    return
   }
+
+  try {
+    const response = await axios.post(
+      `http://localhost:3000/api/salons/code/${codeInvitation}/rejoindre`,
+      { pseudonyme: pseudonyme.trim() }
+    )
+
+    setParticipant(response.data.participant)
+
+  } catch (error) {
+    console.error(error)
+
+    setErreur(
+      error.response?.data?.message ||
+      "Impossible de rejoindre le salon."
+    )
+  }
+}
+
 
   return (
     <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center">
@@ -140,9 +105,13 @@ function RejoindreSalon() {
             <p className="text-red-400 mt-4">{erreur}</p>
           )}
 
-          {message && (
-            <p className="text-green-400 mt-4">{message}</p>
-          )}
+{participant && (
+  <EspaceSalon
+    key={participant.idParticipant}
+    salonId={participant.idSalle}
+    idParticipant={participant.idParticipant}
+  />
+)}
         </>
       )}
     </div>

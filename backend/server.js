@@ -7,6 +7,7 @@ import pool from "./config/db.js";
 import salonRoutes from "./routes/salonRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
 import { enregistrer as enregistrerSalon } from "./socket/salonHandler.js";
+import { enregistrer as enregistrerChat } from "./socket/chatHandler.js";
 
 
 const app = express();
@@ -27,8 +28,12 @@ const io = new Server(server, {
 io.on("connection", (socket) => {
   console.log("Client connected:", socket.id);
 
-  // Enregistrer les événements du salon
+  // F01 + F03 : salon et participants
   enregistrerSalon(io, socket);
+
+  // F03 : chat
+  enregistrerChat(io, socket);
+
 
   socket.on("disconnect", () => {
     console.log("Client disconnected:", socket.id);
