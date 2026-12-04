@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { urlMiniature } from "../utils/youtube";
 import FormulaireAjoutVideo from "./FormulaireAjoutVideo";
 
@@ -7,7 +8,25 @@ function Playlist({
   erreur = "",
   estCreateur = false,
   onAjouter,
+  onSupprimer,
 }) {
+  const [enSuppression, setEnSuppression] = useState(null);
+  const [erreurSuppression, setErreurSuppression] = useState("");
+  const peutSupprimer = estCreateur && Boolean(onSupprimer);
+
+  async function supprimer(video) {
+    if (enSuppression !== null) return;
+    setErreurSuppression("");
+    setEnSuppression(video.id_element);
+    try {
+      await onSupprimer(video.id_element);
+    } catch (e) {
+      setErreurSuppression(e?.message || "Impossible de supprimer la vidéo.");
+    } finally {
+      setEnSuppression(null);
+    }
+  }
+
   // Tri par position sans modifier le tableau reçu
   const videosTriees = [...videos].sort((a, b) => a.position - b.position);
 
@@ -18,6 +37,12 @@ function Playlist({
       </h2>
 
       {estCreateur && onAjouter && <FormulaireAjoutVideo onAjouter={onAjouter} />}
+
+      {peutSupprimer && erreurSuppression && (
+        <p className="text-red-400 text-sm mb-2" role="alert">
+          {erreurSuppression}
+        </p>
+      )}
 
       {chargement && (
         <p className="text-gray-500">Chargement de la playlist...</p>
@@ -55,6 +80,19 @@ function Playlist({
               <p className="flex-1 font-medium line-clamp-2" title={video.titre}>
                 {video.titre}
               </p>
+
+              {peutSupprimer && (
+                <button
+                  type="button"
+                  onClick={() => supprimer(video)}
+                  disabled={enSuppression !== null}
+                  aria-label={`Supprimer ${video.titre}`}
+                  title="Supprimer de la playlist"
+                  className="shrink-0 text-sm text-gray-400 hover:text-red-400 border border-gray-700 hover:border-red-400 rounded px-2 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {enSuppression === video.id_element ? "..." : "Supprimer"}
+                </button>
+              )}
             </li>
           ))}
         </ol>

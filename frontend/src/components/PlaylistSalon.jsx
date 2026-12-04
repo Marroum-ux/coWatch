@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Playlist from "./Playlist";
-import { chargerPlaylist, ajouterVideo } from "../services/playlistApi";
+import { chargerPlaylist, ajouterVideo, supprimerVideo } from "../services/playlistApi";
 
 function PlaylistSalon({ idSalle, estCreateur = false }) {
   // Résultat du dernier chargement, associé au salon pour lequel il a été fait
@@ -31,6 +31,11 @@ function PlaylistSalon({ idSalle, estCreateur = false }) {
     setResultat({ idSalle, videos: playlist, erreur: "" });
   }
 
+  async function onSupprimer(idElement) {
+    const { playlist } = await supprimerVideo(idSalle, idElement);
+    setResultat({ idSalle, videos: playlist, erreur: "" });
+  }
+
   return (
     <Playlist
       videos={chargement ? [] : resultat.videos}
@@ -38,6 +43,7 @@ function PlaylistSalon({ idSalle, estCreateur = false }) {
       erreur={chargement ? "" : resultat.erreur}
       estCreateur={estCreateur}
       onAjouter={onAjouter}
+      onSupprimer={onSupprimer}
     />
   );
 }

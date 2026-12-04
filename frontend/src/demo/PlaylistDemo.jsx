@@ -116,6 +116,14 @@ function PlaylistDemo() {
     });
   }
 
+  async function supprimerVideo(idElement) {
+    await attendre(400);
+    if (serveurEnPanne) {
+      throw new Error("Le serveur n'a pas pu supprimer la vidéo (erreur simulée).");
+    }
+    setVideos((liste) => liste.filter((v) => v.id_element !== idElement));
+  }
+
   const propsSelonCas = {
     liste: { videos },
     vide: { videos: [] },
@@ -154,6 +162,7 @@ function PlaylistDemo() {
         {...propsSelonCas[casActif]}
         estCreateur={estCreateur}
         onAjouter={ajouterVideo}
+        onSupprimer={supprimerVideo}
       />
 
       <DemoServeurReel estCreateur={estCreateur} />

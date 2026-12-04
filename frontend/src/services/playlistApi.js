@@ -30,3 +30,14 @@ export async function ajouterVideo(idSalle, url) {
     throw messageErreur(error, "Impossible d'ajouter la vidéo.");
   }
 }
+
+export async function supprimerVideo(idSalle, idElement) {
+  try {
+    const reponse = await axios.delete(
+      `${API}/salons/${encodeURIComponent(idSalle)}/playlist/${encodeURIComponent(idElement)}`
+    );
+    return reponse.data;
+  } catch (error) {
+    throw messageErreur(error, "Impossible de supprimer la vidéo.");
+  }
+}

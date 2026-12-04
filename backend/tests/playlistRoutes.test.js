@@ -52,6 +52,11 @@ async function lire(idSalle) {
   return { statut: reponse.status, corps: await reponse.json() };
 }
 
+async function supprimer(idSalle, idElement) {
+  const reponse = await fetch(`${base}/api/salons/${idSalle}/playlist/${idElement}`, { method: "DELETE" });
+  return { statut: reponse.status, corps: await reponse.json() };
+}
+
 async function nombreElements(idSalle) {
   const r = await pool.query("SELECT count(*)::int AS n FROM element_playlist WHERE id_salle = $1", [idSalle]);
   return r.rows[0].n;
@@ -261,6 +266,81 @@ describe("GET /api/salons/:idSalle/playlist", () => {
     await poster(SALON_A, { url: VIDEO_1 });
     appelsYoutube = 0;
     await lire(SALON_A);
+    assert.equal(appelsYoutube, 0);
+  });
+});
+
+describe("DELETE /api/salons/:idSalle/playlist/:idElement", () => {
+  test("supprime la vidéo : 200 et playlist à jour renvoyée", async () => {
+    const a = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    await poster(SALON_A, { url: VIDEO_2 });
+    const { statut, corps } = await supprimer(SALON_A, a.id_element);
+    assert.equal(statut, 200);
+    assert.deepEqual(corps.playlist.map((e) => e.id_youtube), [VIDEO_2]);
+    assert.equal(await nombreElements(SALON_A), 1);
+  });
+
+  test("les positions des autres vidéos ne bougent pas, un nouvel ajout va à la fin", async () => {
+    await poster(SALON_A, { url: VIDEO_1 });
+    const milieu = (await poster(SALON_A, { url: VIDEO_2 })).corps.element;
+    await poster(SALON_A, { url: VIDEO_1 });
+    const { corps } = await supprimer(SALON_A, milieu.id_element);
+    assert.deepEqual(corps.playlist.map((e) => e.position), [1, 3]);
+    const ajout = await poster(SALON_A, { url: VIDEO_2 });
+    assert.equal(ajout.corps.element.position, 4);
+  });
+
+  test("doublon : seule la ligne choisie est supprimée", async () => {
+    const premier = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    const second = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    const { corps } = await supprimer(SALON_A, second.id_element);
+    assert.deepEqual(corps.playlist.map((e) => e.id_element), [premier.id_element]);
+  });
+
+  test("le catalogue video_youtube et l'historique ne sont pas touchés", async () => {
+    const a = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    await pool.query("INSERT INTO element_historique (id_salle, id_youtube) VALUES ($1, $2)", [SALON_A, VIDEO_1]);
+    await supprimer(SALON_A, a.id_element);
+    const v = await pool.query("SELECT count(*)::int AS n FROM video_youtube WHERE id_youtube = $1", [VIDEO_1]);
+    const h = await pool.query("SELECT count(*)::int AS n FROM element_historique WHERE id_salle = $1", [SALON_A]);
+    assert.equal(v.rows[0].n, 1);
+    assert.equal(h.rows[0].n, 1);
+  });
+
+  test("vidéo d'un autre salon : 404 ELEMENT_INTROUVABLE et rien supprimé", async () => {
+    const b = (await poster(SALON_B, { url: VIDEO_1 })).corps.element;
+    const { statut, corps } = await supprimer(SALON_A, b.id_element);
+    assert.equal(statut, 404);
+    assert.equal(corps.erreur, "ELEMENT_INTROUVABLE");
+    assert.equal(await nombreElements(SALON_B), 1);
+  });
+
+  test("supprimer deux fois : 404 ELEMENT_INTROUVABLE la deuxième fois", async () => {
+    const a = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    assert.equal((await supprimer(SALON_A, a.id_element)).statut, 200);
+    const { statut, corps } = await supprimer(SALON_A, a.id_element);
+    assert.equal(statut, 404);
+    assert.equal(corps.erreur, "ELEMENT_INTROUVABLE");
+  });
+
+  test("identifiant invalide : 400 ELEMENT_INVALIDE", async () => {
+    for (const id of ["abc", "0", "-3", "1.5"]) {
+      const { statut, corps } = await supprimer(SALON_A, id);
+      assert.equal(statut, 400, `id ${id}`);
+      assert.equal(corps.erreur, "ELEMENT_INVALIDE");
+    }
+  });
+
+  test("salon inexistant : 404 SALON_INTROUVABLE", async () => {
+    const { statut, corps } = await supprimer("test-playlist-inexistant", 1);
+    assert.equal(statut, 404);
+    assert.equal(corps.erreur, "SALON_INTROUVABLE");
+  });
+
+  test("le DELETE n'appelle jamais YouTube", async () => {
+    const a = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    appelsYoutube = 0;
+    await supprimer(SALON_A, a.id_element);
     assert.equal(appelsYoutube, 0);
   });
 });
