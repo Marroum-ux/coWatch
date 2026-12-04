@@ -5,6 +5,7 @@ import { Server } from "socket.io";
 import "dotenv/config";
 import pool from "./config/db.js";
 import salonRoutes from "./routes/salonRoutes.js";
+import playlistRoutes from "./routes/playlistRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
 import { enregistrer as enregistrerSalon } from "./socket/salonHandler.js";
 import { enregistrer as enregistrerChat } from "./socket/chatHandler.js";
@@ -19,6 +20,7 @@ app.use("/api/health", healthRoutes);
 
 
 app.use("/api/salons", salonRoutes);
+app.use("/api/salons", playlistRoutes);
 
 const io = new Server(server, {
   cors: { origin: "http://localhost:5173" },
