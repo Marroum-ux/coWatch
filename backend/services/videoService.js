@@ -1,17 +1,9 @@
-// Validation d'une vidéo YouTube avant son ajout à la playlist
-// (F04 – membre 4, carte 4.5). Utilisé par la route POST /api/salons/:id/playlist (carte 4.6).
-//
-// Le titre est récupéré avec le service oEmbed de YouTube : gratuit, sans clé d'API.
-// oEmbed sert aussi de vérification : il répond une erreur si la vidéo
-// n'existe pas, est privée ou ne peut pas être intégrée dans un autre site.
-
 import { extraireIdYoutube, urlVideo, urlMiniature } from "../utils/youtube.js";
 
 const URL_OEMBED = "https://www.youtube.com/oembed";
-const DELAI_MAX_MS = 5000;     // au-delà, on considère que YouTube ne répond pas
-const TITRE_MAX = 255;         // taille de la colonne video_youtube.titre
+const DELAI_MAX_MS = 5000;     
+const TITRE_MAX = 255;         
 
-// Erreur avec un code lisible par le frontend et le statut HTTP à renvoyer
 export class ErreurVideo extends Error {
   constructor(code, message, statut) {
     super(message);
@@ -34,7 +26,6 @@ export async function recupererInfosVideo(idYoutube, requete = fetch) {
   try {
     reponse = await requete(adresse, { signal: AbortSignal.timeout(DELAI_MAX_MS) });
   } catch {
-    // Pas d'Internet, délai dépassé, YouTube injoignable...
     throw new ErreurVideo(
       "YOUTUBE_INDISPONIBLE",
       "YouTube ne répond pas pour le moment. Réessayez plus tard.",

@@ -1,10 +1,3 @@
-// Page de démonstration du composant Playlist (membre 4, cartes 4.3, 4.4 et 4.7)
-// Point d'entrée : demo/main-playlist-demo.jsx (comme main.jsx pour App.jsx).
-// Ouvrir http://localhost:5173/playlist-demo.html avec le frontend lancé (npm run dev).
-// Partie 1 : fausses données (aucun serveur nécessaire).
-// Partie 2 : vrai serveur (backend lancé, routes de la playlist branchées dans server.js).
-// Cette page ne touche pas à App.jsx et n'est pas incluse dans le site final.
-
 import { useState } from "react";
 import axios from "axios";
 import Playlist from "../components/Playlist";

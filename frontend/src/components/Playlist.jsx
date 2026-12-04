@@ -1,20 +1,3 @@
-// Composant Playlist (F04 – membre 4, cartes 4.3 et 4.4)
-// Affiche les vidéos de la playlist d'un salon, dans l'ordre.
-//
-// Props :
-//   videos     : tableau d'éléments de la playlist, au format de la future
-//                route GET /api/salons/:id/playlist (carte 4.7) :
-//                { id_element, id_youtube, titre, position }
-//   chargement : true pendant le chargement de la liste
-//   erreur     : message d'erreur à afficher (ou chaîne vide)
-//   estCreateur: true si le participant est le créateur du salon
-//                (fourni par le serveur à l'entrée dans le salon : participant.estCreateur)
-//   onAjouter  : fonction (idYoutube, lien) appelée par le formulaire d'ajout (carte 4.4)
-//                Le formulaire n'est affiché que si estCreateur est vrai ET onAjouter est fourni.
-//
-// Les cartes suivantes ajouteront : bouton de suppression (4.8)
-// et lancement de la vidéo (lien avec le membre 2).
-
 import { urlMiniature } from "../utils/youtube";
 import FormulaireAjoutVideo from "./FormulaireAjoutVideo";
 

@@ -1,13 +1,3 @@
-// Tests des routes POST et GET /api/salons/:idSalle/playlist (F04 – membre 4, cartes 4.6 et 4.7)
-//
-// Lancement (dans le dossier backend, PostgreSQL démarré, .env rempli) :
-//   node --test --test-concurrency=1 tests/playlistRoutes.test.js
-//
-// - Utilise la vraie base PostgreSQL (celle du .env) avec des salons de test
-//   préfixés « test-playlist- », supprimés à la fin (avec leurs vidéos de test).
-// - YouTube est simulé : aucun appel réseau vers YouTube.
-// - Lance son propre petit serveur Express : server.js n'est pas nécessaire.
-
 import { test, describe, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
@@ -23,7 +13,6 @@ const VIDEO_INCONNUE = "TESTinconnu";
 const VIDEO_PRIVEE = "TESTprivee1";
 const VIDEOS_TEST = [VIDEO_1, VIDEO_2, VIDEO_INCONNUE, VIDEO_PRIVEE, "TESTpanne01"];
 
-// ---------- YouTube simulé ----------
 const fetchOriginal = globalThis.fetch;
 let appelsYoutube = 0;
 let youtubeEnPanne = false;
@@ -31,7 +20,7 @@ let youtubeEnPanne = false;
 globalThis.fetch = async (adresse, options) => {
   const texte = String(adresse);
   if (!texte.startsWith("https://www.youtube.com/oembed")) {
-    return fetchOriginal(adresse, options); // requêtes vers notre serveur de test
+    return fetchOriginal(adresse, options); 
   }
   appelsYoutube++;
   if (youtubeEnPanne) throw new TypeError("fetch failed");
@@ -46,7 +35,6 @@ globalThis.fetch = async (adresse, options) => {
   return reponse(200, { title: `Titre de ${id}` });
 };
 
-// ---------- Serveur de test ----------
 let serveur;
 let base;
 
@@ -85,7 +73,6 @@ async function creerVideoTest(idYoutube) {
 }
 
 async function creerSalonTest(idSalle) {
-  // Comme salonService.creerSalon : salon + playlist + historique
   await pool.query("INSERT INTO salon (id_salle, code_invitation) VALUES ($1, $1)", [idSalle]);
   await pool.query("INSERT INTO playlist (id_salle) VALUES ($1)", [idSalle]);
   await pool.query("INSERT INTO historique (id_salle) VALUES ($1)", [idSalle]);
@@ -116,7 +103,6 @@ after(async () => {
   globalThis.fetch = fetchOriginal;
 });
 
-// ---------- Tests ----------
 describe("POST /api/salons/:idSalle/playlist", () => {
   test("lien valide : 201, vidéo en position 1 avec son titre", async () => {
     const { statut, corps } = await poster(SALON_A, { url: `https://youtu.be/${VIDEO_1}` });
@@ -139,7 +125,7 @@ describe("POST /api/salons/:idSalle/playlist", () => {
   test("ajouts successifs : positions 1, 2, 3 et playlist renvoyée dans l'ordre", async () => {
     await poster(SALON_A, { url: VIDEO_1 });
     await poster(SALON_A, { url: VIDEO_2 });
-    const { corps } = await poster(SALON_A, { url: VIDEO_1 }); // même vidéo une 2e fois : autorisé
+    const { corps } = await poster(SALON_A, { url: VIDEO_1 }); 
     assert.equal(corps.element.position, 3);
     assert.deepEqual(corps.playlist.map((e) => e.position), [1, 2, 3]);
     assert.deepEqual(corps.playlist.map((e) => e.id_youtube), [VIDEO_1, VIDEO_2, VIDEO_1]);
@@ -154,7 +140,6 @@ describe("POST /api/salons/:idSalle/playlist", () => {
   });
 
   test("ajouts simultanés de vidéos différentes : positions toutes différentes, aucune erreur", async () => {
-    // 25 vidéos différentes envoyées en même temps (TESTconc001 ... TESTconc025)
     const resultats = await Promise.all(
       Array.from({ length: 25 }, (_, i) =>
         poster(SALON_A, { url: `TESTconc${String(i + 1).padStart(3, "0")}` })
@@ -249,7 +234,6 @@ describe("GET /api/salons/:idSalle/playlist", () => {
   test("triée par position même si les positions ne se suivent pas", async () => {
     await creerVideoTest(VIDEO_1);
     await creerVideoTest(VIDEO_2);
-    // positions 5, 2, 9 insérées dans le désordre (cas d'une playlist après suppressions)
     await pool.query(
       `INSERT INTO element_playlist (id_salle, id_youtube, position)
        VALUES ($1, $2, 5), ($1, $3, 2), ($1, $2, 9)`,

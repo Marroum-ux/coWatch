@@ -1,12 +1,3 @@
-// Formulaire d'ajout d'une vidéo à la playlist (F04 – membre 4, carte 4.4)
-// Affiché par Playlist uniquement pour le créateur du salon.
-//
-// Props :
-//   onAjouter : fonction appelée avec (idYoutube, lien) quand le lien est valide.
-//               Elle peut être asynchrone (appel au serveur, carte 4.6) :
-//               - si elle réussit, le champ est vidé ;
-//               - si elle lève une erreur, son message est affiché sous le champ.
-
 import { useState } from "react";
 import { extraireIdYoutube } from "../utils/youtube";
 

@@ -1,10 +1,7 @@
-// Appels au serveur pour la playlist (F04 – membre 4, cartes 4.6 et 4.7)
 import axios from "axios";
 
 const API = "http://localhost:3000/api";
 
-// Transforme une erreur axios en Error avec le message lisible du serveur,
-// pour que le formulaire et le composant puissent l'afficher tel quel.
 function messageErreur(error, messageParDefaut) {
   const message = error.response?.data?.message || messageParDefaut;
   const erreur = new Error(message);
@@ -13,7 +10,6 @@ function messageErreur(error, messageParDefaut) {
   return erreur;
 }
 
-// GET /api/salons/:idSalle/playlist -> tableau trié par position
 export async function chargerPlaylist(idSalle) {
   try {
     const reponse = await axios.get(`${API}/salons/${encodeURIComponent(idSalle)}/playlist`);
@@ -23,7 +19,6 @@ export async function chargerPlaylist(idSalle) {
   }
 }
 
-// POST /api/salons/:idSalle/playlist -> { element, playlist }
 export async function ajouterVideo(idSalle, url) {
   try {
     const reponse = await axios.post(
