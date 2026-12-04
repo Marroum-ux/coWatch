@@ -1,11 +1,14 @@
-
+import EspaceSalon from './components/EspaceSalon'
 import { useState, useEffect } from 'react'
-import axios from "axios"
+import axios from 'axios'
 import './App.css'
+import { Routes, Route } from 'react-router-dom'
+import RejoindreSalon from './pages/RejoindreSalon'
 
 function App() {
   const [message, setMessage] = useState("Connexion au serveur...")
   const [salon, setSalon] = useState(null)
+  const [pseudonyme, setPseudonyme] = useState("")
   const [erreur, setErreur] = useState("")
 
   useEffect(() => {
@@ -20,48 +23,111 @@ function App() {
       })
   }, [])
 
-  async function creerSalon() {
-    setErreur("")
+
+
+  // Créer un salon
+ 
+async function creerSalon() {
+  setErreur("")
+
+  if (pseudonyme.trim() === "") {
+    setErreur("Veuillez saisir un pseudonyme.")
+    return
+  }
+
+  try {
+    const response = await axios.post(
+      "http://localhost:3000/api/salons",
+      { pseudonyme: pseudonyme.trim() }
+    )
+
+    const nouveauSalon = response.data.salon
+    setSalon(nouveauSalon)
+
+  } catch (error) {
+    console.error(error)
+    setErreur("Impossible de créer le salon.")
+  }
+}
+
+  // Copier le lien d'invitation
+  async function copierLien() {
+    const lien = `${window.location.origin}/rejoindre/${salon.codeInvitation}`
+
     try {
-      const response = await axios.post(
-        "http://localhost:3000/api/salons"
-      )
-      setSalon(response.data.salon)
+      await navigator.clipboard.writeText(lien)
+      alert("Lien copié")
     } catch (error) {
-      console.error(error)
-      setErreur("Impossible de créer le salon.")
+      console.error("Erreur lors de la copie :", error)
+      setErreur("Impossible de copier le lien.")
     }
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center">
-      <h1 className="text-5xl font-bold text-pink-400 mb-6">
-        coWatch
-      </h1>
+    <Routes>
+      <Route
+        path="/"
+        element={
+          <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center">
+            <h1 className="text-5xl font-bold text-pink-400 mb-6">
+              coWatch
+            </h1>
 
-      <p className="text-xl text-white mb-8">{message}</p>
+            <p className="text-xl text-white mb-8">{message}</p>
 
-      <button
-        onClick={creerSalon}
-        className="bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-6 rounded-lg"
-      >
-        Créer un salon
-      </button>
+            <input
+              type="text"
+              placeholder="Entre ton pseudonyme"
+              value={pseudonyme}
+              onChange={(e) => setPseudonyme(e.target.value)}
+              className="text-white bg-gray-700 p-3 rounded-lg mb-4"
+            />
 
-      {salon && (
-        <div className="mt-8 text-center text-white">
-          <h2 className="text-2xl font-bold mb-3">
-            Salon créé !
-          </h2>
-          <p>Identifiant : {salon.idSalle}</p>
-          <p>Code d'invitation : {salon.codeInvitation}</p>
-        </div>
-      )}
+            <button
+              onClick={creerSalon}
+              className="bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-6 rounded-lg"
+            >
+              Créer un salon
+            </button>
 
-      {erreur && (
-        <p className="text-red-400 mt-4">{erreur}</p>
-      )}
-    </div>
+            {salon && (
+              <div className="mt-8 text-center text-white">
+                <h2 className="text-2xl font-bold mb-3">
+                  Salon créé !
+                </h2>
+
+                <p>Identifiant : {salon.idSalle}</p>
+                <p>Code d'invitation : {salon.codeInvitation}</p>
+
+                <button
+                  onClick={copierLien}
+                  className="bg-pink-500 hover:bg-pink-600 text-white font-bold py-2 px-4 rounded-lg mt-4"
+                >
+                  Copier le lien
+                </button>
+              </div>
+            )}
+
+{salon && (
+  <EspaceSalon
+    key={salon.idSalle}
+    salonId={salon.idSalle}
+    idParticipant={salon.idParticipant}
+  />
+)}
+
+            {erreur && (
+              <p className="text-red-400 mt-4">{erreur}</p>
+            )}
+          </div>
+        }
+      />
+
+      <Route
+        path="/rejoindre/:codeInvitation"
+        element={<RejoindreSalon />}
+      />
+    </Routes>
   )
 }
 
