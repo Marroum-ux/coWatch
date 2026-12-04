@@ -1,4 +1,4 @@
-// Tests de la route POST /api/salons/:idSalle/playlist (F04 – membre 4, carte 4.6)
+// Tests des routes POST et GET /api/salons/:idSalle/playlist (F04 – membre 4, cartes 4.6 et 4.7)
 //
 // Lancement (dans le dossier backend, PostgreSQL démarré, .env rempli) :
 //   node --test --test-concurrency=1 tests/playlistRoutes.test.js
@@ -59,6 +59,11 @@ async function poster(idSalle, corps) {
   return { statut: reponse.status, corps: await reponse.json() };
 }
 
+async function lire(idSalle) {
+  const reponse = await fetch(`${base}/api/salons/${idSalle}/playlist`);
+  return { statut: reponse.status, corps: await reponse.json() };
+}
+
 async function nombreElements(idSalle) {
   const r = await pool.query("SELECT count(*)::int AS n FROM element_playlist WHERE id_salle = $1", [idSalle]);
   return r.rows[0].n;
@@ -69,6 +74,13 @@ async function nettoyer() {
   await pool.query(
     "DELETE FROM video_youtube WHERE id_youtube = ANY($1) OR id_youtube LIKE 'TESTconc%'",
     [VIDEOS_TEST]
+  );
+}
+
+async function creerVideoTest(idYoutube) {
+  await pool.query(
+    "INSERT INTO video_youtube (id_youtube, titre, url) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+    [idYoutube, `Titre de ${idYoutube}`, `https://www.youtube.com/watch?v=${idYoutube}`]
   );
 }
 
@@ -210,5 +222,61 @@ describe("POST /api/salons/:idSalle/playlist", () => {
     const { corps } = await poster(SALON_A, { url: "bonjour" });
     assert.equal(typeof corps.message, "string");
     assert.ok(corps.message.length > 0);
+  });
+});
+
+describe("GET /api/salons/:idSalle/playlist", () => {
+  test("playlist vide : 200 et tableau vide", async () => {
+    const { statut, corps } = await lire(SALON_A);
+    assert.equal(statut, 200);
+    assert.deepEqual(corps.playlist, []);
+  });
+
+  test("renvoie les vidéos ajoutées avec titre, position et date", async () => {
+    await poster(SALON_A, { url: VIDEO_1 });
+    await poster(SALON_A, { url: VIDEO_2 });
+    const { statut, corps } = await lire(SALON_A);
+    assert.equal(statut, 200);
+    assert.equal(corps.playlist.length, 2);
+    const [premiere] = corps.playlist;
+    assert.equal(premiere.id_youtube, VIDEO_1);
+    assert.equal(premiere.titre, `Titre de ${VIDEO_1}`);
+    assert.equal(premiere.position, 1);
+    assert.ok(premiere.id_element);
+    assert.ok(!Number.isNaN(Date.parse(premiere.date_ajout)));
+  });
+
+  test("triée par position même si les positions ne se suivent pas", async () => {
+    await creerVideoTest(VIDEO_1);
+    await creerVideoTest(VIDEO_2);
+    // positions 5, 2, 9 insérées dans le désordre (cas d'une playlist après suppressions)
+    await pool.query(
+      `INSERT INTO element_playlist (id_salle, id_youtube, position)
+       VALUES ($1, $2, 5), ($1, $3, 2), ($1, $2, 9)`,
+      [SALON_A, VIDEO_1, VIDEO_2]
+    );
+    const { corps } = await lire(SALON_A);
+    assert.deepEqual(corps.playlist.map((e) => e.position), [2, 5, 9]);
+  });
+
+  test("ne renvoie que la playlist du salon demandé", async () => {
+    await poster(SALON_A, { url: VIDEO_1 });
+    await poster(SALON_B, { url: VIDEO_2 });
+    await poster(SALON_B, { url: VIDEO_2 });
+    assert.equal((await lire(SALON_A)).corps.playlist.length, 1);
+    assert.equal((await lire(SALON_B)).corps.playlist.length, 2);
+  });
+
+  test("salon inexistant : 404 SALON_INTROUVABLE", async () => {
+    const { statut, corps } = await lire("test-playlist-inexistant");
+    assert.equal(statut, 404);
+    assert.equal(corps.erreur, "SALON_INTROUVABLE");
+  });
+
+  test("le GET n'appelle jamais YouTube", async () => {
+    await poster(SALON_A, { url: VIDEO_1 });
+    appelsYoutube = 0;
+    await lire(SALON_A);
+    assert.equal(appelsYoutube, 0);
   });
 });

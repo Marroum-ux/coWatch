@@ -67,3 +67,29 @@ export async function ajouterVideoController(req, res) {
     });
   }
 }
+
+// GET /api/salons/:idSalle/playlist   (carte 4.7)
+// Réponse 200 : { playlist: [ { id_element, id_youtube, titre, position, date_ajout } ] }
+//   triée par position (la miniature se calcule à partir de id_youtube)
+// Erreurs : 404 SALON_INTROUVABLE · 500 ERREUR_SERVEUR
+export async function listerPlaylistController(req, res) {
+  const { idSalle } = req.params;
+
+  try {
+    if (!(await playlistExiste(idSalle))) {
+      return res.status(404).json({
+        erreur: "SALON_INTROUVABLE",
+        message: "Salon introuvable.",
+      });
+    }
+
+    const playlist = await listerPlaylist(idSalle);
+    res.status(200).json({ playlist });
+  } catch (error) {
+    console.error("Erreur lecture playlist :", error.message);
+    res.status(500).json({
+      erreur: "ERREUR_SERVEUR",
+      message: "Impossible de charger la playlist.",
+    });
+  }
+}

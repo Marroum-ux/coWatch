@@ -1,11 +1,14 @@
-// Page de démonstration du composant Playlist (membre 4, cartes 4.3 et 4.4)
+// Page de démonstration du composant Playlist (membre 4, cartes 4.3, 4.4 et 4.7)
 // Point d'entrée : demo/main-playlist-demo.jsx (comme main.jsx pour App.jsx).
 // Ouvrir http://localhost:5173/playlist-demo.html avec le frontend lancé (npm run dev).
-// Fausses données : les vraies routes POST et GET arrivent aux cartes 4.6 et 4.7.
+// Partie 1 : fausses données (aucun serveur nécessaire).
+// Partie 2 : vrai serveur (backend lancé, routes de la playlist branchées dans server.js).
 // Cette page ne touche pas à App.jsx et n'est pas incluse dans le site final.
 
 import { useState } from "react";
+import axios from "axios";
 import Playlist from "../components/Playlist";
+import PlaylistSalon from "../components/PlaylistSalon";
 
 // Volontairement dans le désordre pour vérifier le tri par position
 const videosExemple = [
@@ -37,6 +40,59 @@ function Bouton({ actif, onClick, children }) {
     >
       {children}
     </button>
+  );
+}
+
+// Partie 2 : la vraie playlist d'un salon, chargée depuis le serveur
+function DemoServeurReel({ estCreateur }) {
+  const [saisie, setSaisie] = useState("");
+  const [idSalle, setIdSalle] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function creerSalonTest() {
+    setMessage("");
+    try {
+      // Le pseudonyme est demandé par la version de Khadidja, ignoré par celle de main
+      const reponse = await axios.post("http://localhost:3000/api/salons", { pseudonyme: "Démo" });
+      const id = reponse.data.salon.idSalle;
+      setSaisie(id);
+      setIdSalle(id);
+    } catch {
+      setMessage("Impossible de créer un salon : le backend est-il lancé ?");
+    }
+  }
+
+  return (
+    <div className="w-full max-w-md border-t border-gray-700 pt-6 mt-6 flex flex-col items-center gap-3">
+      <h2 className="text-2xl font-bold text-pink-400">Test avec le vrai serveur</h2>
+
+      <button onClick={creerSalonTest} className="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded">
+        Créer un salon de test
+      </button>
+
+      <form
+        className="flex gap-2 w-full"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setIdSalle(saisie.trim());
+        }}
+      >
+        <input
+          value={saisie}
+          onChange={(e) => setSaisie(e.target.value)}
+          placeholder="ou colle l'identifiant d'un salon"
+          className="flex-1 border border-gray-700 bg-transparent rounded p-2 text-sm"
+        />
+        <button type="submit" className="bg-gray-700 hover:bg-gray-600 px-3 rounded">
+          Charger
+        </button>
+      </form>
+
+      {message && <p className="text-red-400">{message}</p>}
+      {idSalle && <p className="text-gray-400 text-sm break-all">Salon : {idSalle}</p>}
+
+      {idSalle && <PlaylistSalon idSalle={idSalle} estCreateur={estCreateur} />}
+    </div>
   );
 }
 
@@ -106,6 +162,8 @@ function PlaylistDemo() {
         estCreateur={estCreateur}
         onAjouter={ajouterVideo}
       />
+
+      <DemoServeurReel estCreateur={estCreateur} />
     </div>
   );
 }
