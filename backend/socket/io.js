@@ -1,17 +1,25 @@
-// backend/socket/io.js  (membre 1)
+// backend/socket/io.js
 // Donne accès à l'instance Socket.IO depuis n'importe quel module
-// (ex. routes HTTP de la playlist qui doivent émettre playlist:modifiee).
+
 let io = null;
 
-function initIO(instance) { io = instance; }
+export function initIO(instance) {
+  io = instance;
+}
 
-function getIO() {
-  if (!io) throw new Error('Socket.IO pas encore initialisé');
+export function getIO() {
+  if (!io) {
+    throw new Error('Socket.IO pas encore initialisé');
+  }
+
   return io;
 }
 
-// Helpers pour les gestionnaires d'événements socket
-const estDansSalon = (socket) => Boolean(socket.data.salonId && socket.data.participant);
-const estCreateur  = (socket) => estDansSalon(socket) && socket.data.participant.estCreateur === true;
+// Vérifier si le participant appartient à un salon
+export const estDansSalon = (socket) =>
+  Boolean(socket.data.salonId && socket.data.participant);
 
-module.exports = { initIO, getIO, estDansSalon, estCreateur };
+// Vérifier si le participant est le créateur
+export const estCreateur = (socket) =>
+  estDansSalon(socket) &&
+  socket.data.participant.estCreateur === true;
