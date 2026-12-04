@@ -1,8 +1,3 @@
-// Tests de la validation des vidéos YouTube (F04 – membre 4, carte 4.5)
-// Lancement (dans le dossier backend) :  node --test tests/videoService.test.js
-// Utilise le testeur intégré à Node.js : rien à installer.
-// YouTube n'est pas appelé : ses réponses sont simulées.
-
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { extraireIdYoutube, urlVideo, urlMiniature } from "../utils/youtube.js";
@@ -10,7 +5,6 @@ import { validerVideo, recupererInfosVideo, ErreurVideo } from "../services/vide
 
 const ID = "dQw4w9WgXcQ";
 
-// Fausse fonction fetch qui renvoie la réponse voulue et garde l'adresse appelée
 function fauxYoutube(statut, corps = {}) {
   const appels = [];
   const requete = async (adresse) => {
