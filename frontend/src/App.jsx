@@ -1,15 +1,17 @@
-import EspaceSalon from './components/EspaceSalon'
+
 import { useState, useEffect } from 'react'
 import axios from 'axios'
 import './App.css'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, useNavigate } from 'react-router-dom'
 import RejoindreSalon from './pages/RejoindreSalon'
+import Salon from './pages/Salon'
 
 function App() {
   const [message, setMessage] = useState("Connexion au serveur...")
-  const [salon, setSalon] = useState(null)
   const [pseudonyme, setPseudonyme] = useState("")
   const [erreur, setErreur] = useState("")
+
+  const navigate = useNavigate()
 
   useEffect(() => {
     axios
@@ -23,43 +25,37 @@ function App() {
       })
   }, [])
 
+  async function creerSalon() {
+    setErreur("")
 
-
-  // Créer un salon
- 
-async function creerSalon() {
-  setErreur("")
-
-  if (pseudonyme.trim() === "") {
-    setErreur("Veuillez saisir un pseudonyme.")
-    return
-  }
-
-  try {
-    const response = await axios.post(
-      "http://localhost:3000/api/salons",
-      { pseudonyme: pseudonyme.trim() }
-    )
-
-    const nouveauSalon = response.data.salon
-    setSalon(nouveauSalon)
-
-  } catch (error) {
-    console.error(error)
-    setErreur("Impossible de créer le salon.")
-  }
-}
-
-  // Copier le lien d'invitation
-  async function copierLien() {
-    const lien = `${window.location.origin}/rejoindre/${salon.codeInvitation}`
+    if (pseudonyme.trim() === "") {
+      setErreur("Veuillez saisir un pseudonyme.")
+      return
+    }
 
     try {
-      await navigator.clipboard.writeText(lien)
-      alert("Lien copié")
+      const response = await axios.post(
+        "http://localhost:3000/api/salons",
+        { pseudonyme: pseudonyme.trim() }
+      )
+
+      const nouveauSalon = response.data.salon
+
+      sessionStorage.setItem(
+        `participant:${nouveauSalon.idSalle}`,
+        nouveauSalon.idParticipant
+      )
+
+      sessionStorage.setItem(
+        `invitation:${nouveauSalon.idSalle}`,
+        nouveauSalon.codeInvitation
+      )
+
+      navigate(`/salon/${nouveauSalon.idSalle}`)
+
     } catch (error) {
-      console.error("Erreur lors de la copie :", error)
-      setErreur("Impossible de copier le lien.")
+      console.error(error)
+      setErreur("Impossible de créer le salon.")
     }
   }
 
@@ -73,7 +69,9 @@ async function creerSalon() {
               coWatch
             </h1>
 
-            <p className="text-xl text-white mb-8">{message}</p>
+            <p className="text-xl text-white mb-8">
+              {message}
+            </p>
 
             <input
               type="text"
@@ -90,34 +88,10 @@ async function creerSalon() {
               Créer un salon
             </button>
 
-            {salon && (
-              <div className="mt-8 text-center text-white">
-                <h2 className="text-2xl font-bold mb-3">
-                  Salon créé !
-                </h2>
-
-                <p>Identifiant : {salon.idSalle}</p>
-                <p>Code d'invitation : {salon.codeInvitation}</p>
-
-                <button
-                  onClick={copierLien}
-                  className="bg-pink-500 hover:bg-pink-600 text-white font-bold py-2 px-4 rounded-lg mt-4"
-                >
-                  Copier le lien
-                </button>
-              </div>
-            )}
-
-{salon && (
-  <EspaceSalon
-    key={salon.idSalle}
-    salonId={salon.idSalle}
-    idParticipant={salon.idParticipant}
-  />
-)}
-
             {erreur && (
-              <p className="text-red-400 mt-4">{erreur}</p>
+              <p className="text-red-400 mt-4">
+                {erreur}
+              </p>
             )}
           </div>
         }
@@ -126,6 +100,11 @@ async function creerSalon() {
       <Route
         path="/rejoindre/:codeInvitation"
         element={<RejoindreSalon />}
+      />
+
+      <Route
+        path="/salon/:salonId"
+        element={<Salon />}
       />
     </Routes>
   )
