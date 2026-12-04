@@ -1,7 +1,7 @@
-// Page de démonstration du composant Playlist (membre 4, carte 4.3)
+// Page de démonstration du composant Playlist (membre 4, cartes 4.3 et 4.4)
 // Point d'entrée : demo/main-playlist-demo.jsx (comme main.jsx pour App.jsx).
 // Ouvrir http://localhost:5173/playlist-demo.html avec le frontend lancé (npm run dev).
-// Fausses données : la vraie route GET /api/salons/:id/playlist arrive à la carte 4.7.
+// Fausses données : les vraies routes POST et GET arrivent aux cartes 4.6 et 4.7.
 // Cette page ne touche pas à App.jsx et n'est pas incluse dans le site final.
 
 import { useState } from "react";
@@ -21,36 +21,91 @@ const videosExemple = [
 ];
 
 const cas = {
-  liste: { libelle: "Liste de vidéos", props: { videos: videosExemple } },
-  vide: { libelle: "Playlist vide", props: { videos: [] } },
-  chargement: { libelle: "Chargement", props: { chargement: true } },
-  erreur: { libelle: "Erreur", props: { erreur: "Impossible de charger la playlist." } },
+  liste: "Liste de vidéos",
+  vide: "Playlist vide",
+  chargement: "Chargement",
+  erreur: "Erreur",
 };
+
+const attendre = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function Bouton({ actif, onClick, children }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`px-4 py-2 rounded ${actif ? "bg-pink-500" : "bg-gray-700 hover:bg-gray-600"}`}
+    >
+      {children}
+    </button>
+  );
+}
 
 function PlaylistDemo() {
   const [casActif, setCasActif] = useState("liste");
+  const [estCreateur, setEstCreateur] = useState(true);
+  const [serveurEnPanne, setServeurEnPanne] = useState(false);
+  const [videos, setVideos] = useState(videosExemple);
+
+  // Simule la future route POST /api/salons/:id/playlist (carte 4.6)
+  async function ajouterVideo(idYoutube) {
+    await attendre(600);
+    if (serveurEnPanne) {
+      throw new Error("Le serveur n'a pas pu ajouter la vidéo (erreur simulée).");
+    }
+    setVideos((liste) => {
+      const positionMax = Math.max(0, ...liste.map((v) => v.position));
+      const idMax = Math.max(0, ...liste.map((v) => v.id_element));
+      return [
+        ...liste,
+        {
+          id_element: idMax + 1,
+          id_youtube: idYoutube,
+          titre: `Nouvelle vidéo (${idYoutube})`,
+          position: positionMax + 1,
+        },
+      ];
+    });
+  }
+
+  const propsSelonCas = {
+    liste: { videos },
+    vide: { videos: [] },
+    chargement: { chargement: true },
+    erreur: { erreur: "Impossible de charger la playlist." },
+  };
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white p-8 flex flex-col items-center">
-      <h1 className="text-3xl font-bold text-pink-400 mb-6">
-        Démo – composant Playlist
-      </h1>
+    <div className="min-h-screen bg-gray-950 text-white p-8 flex flex-col items-center gap-4">
+      <h1 className="text-3xl font-bold text-pink-400">Démo – composant Playlist</h1>
 
       <div className="flex gap-2 flex-wrap justify-center">
-        {Object.entries(cas).map(([cle, { libelle }]) => (
-          <button
-            key={cle}
-            onClick={() => setCasActif(cle)}
-            className={`px-4 py-2 rounded ${
-              casActif === cle ? "bg-pink-500" : "bg-gray-700 hover:bg-gray-600"
-            }`}
-          >
+        {Object.entries(cas).map(([cle, libelle]) => (
+          <Bouton key={cle} actif={casActif === cle} onClick={() => setCasActif(cle)}>
             {libelle}
-          </button>
+          </Bouton>
         ))}
       </div>
 
-      <Playlist {...cas[casActif].props} />
+      <div className="flex gap-2 flex-wrap justify-center">
+        <Bouton actif={estCreateur} onClick={() => setEstCreateur(true)}>
+          Je suis le créateur
+        </Bouton>
+        <Bouton actif={!estCreateur} onClick={() => setEstCreateur(false)}>
+          Je suis un participant
+        </Bouton>
+        <Bouton actif={serveurEnPanne} onClick={() => setServeurEnPanne((v) => !v)}>
+          Simuler une erreur serveur : {serveurEnPanne ? "oui" : "non"}
+        </Bouton>
+        <Bouton actif={false} onClick={() => setVideos(videosExemple)}>
+          Réinitialiser la liste
+        </Bouton>
+      </div>
+
+      <Playlist
+        {...propsSelonCas[casActif]}
+        estCreateur={estCreateur}
+        onAjouter={ajouterVideo}
+      />
     </div>
   );
 }
