@@ -6,7 +6,9 @@ import "dotenv/config";
 import pool from "./config/db.js";
 import salonRoutes from "./routes/salonRoutes.js";
 
-
+//c deux lignes de code pour tester le commit maram 4.6:
+import playlistRoutes from "./routes/playlistRoutes.js";   // sous l'import de salonRoutes
+app.use("/api/salons", playlistRoutes);                    // sous app.use("/api/salons", salonRoutes);
 const app = express();
 const server = createServer(app);
 
