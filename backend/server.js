@@ -5,13 +5,12 @@ import { Server } from "socket.io";
 import "dotenv/config";
 import pool from "./config/db.js";
 import salonRoutes from "./routes/salonRoutes.js";
+import playlistRoutes from "./routes/playlistRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
 import { enregistrer as enregistrerSalon } from "./socket/salonHandler.js";
 import { enregistrer as enregistrerChat } from "./socket/chatHandler.js";
 
-//c deux lignes de code pour tester le commit maram 4.6:
-import playlistRoutes from "./routes/playlistRoutes.js";   // sous l'import de salonRoutes
-app.use("/api/salons", playlistRoutes);                    // sous app.use("/api/salons", salonRoutes);
+
 const app = express();
 const server = createServer(app);
 
@@ -21,6 +20,7 @@ app.use("/api/health", healthRoutes);
 
 
 app.use("/api/salons", salonRoutes);
+app.use("/api/salons", playlistRoutes);
 
 const io = new Server(server, {
   cors: { origin: "http://localhost:5173" },
