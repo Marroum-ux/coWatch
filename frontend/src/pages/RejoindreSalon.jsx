@@ -1,18 +1,17 @@
 
 import { useState, useEffect } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useNavigate } from 'react-router-dom'
 import axios from 'axios'
-import EspaceSalon from '../components/EspaceSalon'
-
 
 function RejoindreSalon() {
   const [pseudonyme, setPseudonyme] = useState("")
   const [erreur, setErreur] = useState("")
-  const [participant, setParticipant] = useState(null)
   const [salonExiste, setSalonExiste] = useState(null)
-  const { codeInvitation } = useParams()
 
-  // Vérifier si le salon existe au chargement de la page
+  const { codeInvitation } = useParams()
+  const navigate = useNavigate()
+
+  // Vérifier si le salon existe
   useEffect(() => {
     async function verifierSalon() {
       try {
@@ -21,6 +20,7 @@ function RejoindreSalon() {
         )
 
         setSalonExiste(true)
+
       } catch (error) {
         setSalonExiste(false)
 
@@ -36,38 +36,51 @@ function RejoindreSalon() {
   }, [codeInvitation])
 
   // Rejoindre un salon
+  async function rejoindre() {
+    setErreur("")
 
-async function rejoindre() {
-  setErreur("")
+    if (pseudonyme.trim() === "") {
+      setErreur("Veuillez saisir un pseudonyme.")
+      return
+    }
 
-  if (pseudonyme.trim() === "") {
-    setErreur("Veuillez saisir un pseudonyme.")
-    return
+    try {
+      const response = await axios.post(
+        `http://localhost:3000/api/salons/code/${codeInvitation}/rejoindre`,
+        { pseudonyme: pseudonyme.trim() }
+      )
+
+      const participant = response.data.participant
+
+      sessionStorage.setItem(
+        `participant:${participant.idSalle}`,
+        participant.idParticipant
+      )
+
+      sessionStorage.setItem(
+        `invitation:${participant.idSalle}`,
+        codeInvitation
+      )
+
+      navigate(`/salon/${participant.idSalle}`)
+
+    } catch (error) {
+      console.error(error)
+
+      setErreur(
+        error.response?.data?.message ||
+        "Impossible de rejoindre le salon."
+      )
+    }
   }
-
-  try {
-    const response = await axios.post(
-      `http://localhost:3000/api/salons/code/${codeInvitation}/rejoindre`,
-      { pseudonyme: pseudonyme.trim() }
-    )
-
-    setParticipant(response.data.participant)
-
-  } catch (error) {
-    console.error(error)
-
-    setErreur(
-      error.response?.data?.message ||
-      "Impossible de rejoindre le salon."
-    )
-  }
-}
-
 
   return (
     <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center">
+
       {salonExiste === null && (
-        <p className="text-white">Vérification du salon...</p>
+        <p className="text-white">
+          Vérification du salon...
+        </p>
       )}
 
       {salonExiste === false && (
@@ -102,18 +115,13 @@ async function rejoindre() {
           </button>
 
           {erreur && (
-            <p className="text-red-400 mt-4">{erreur}</p>
+            <p className="text-red-400 mt-4">
+              {erreur}
+            </p>
           )}
-
-{participant && (
-  <EspaceSalon
-    key={participant.idParticipant}
-    salonId={participant.idSalle}
-    idParticipant={participant.idParticipant}
-  />
-)}
         </>
       )}
+
     </div>
   )
 }

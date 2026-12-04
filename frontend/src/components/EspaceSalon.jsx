@@ -119,10 +119,14 @@ function EspaceSalon({ salonId, idParticipant }) {
     );
   }
 
+ 
   return (
-    <div className="w-full max-w-4xl mt-8 p-4">
+    <div className="w-full max-w-7xl mx-auto mt-8 p-4">
 
-      <p className="text-center mb-4 text-green-400">
+      {/* État de la connexion */}
+      <p className={`text-center mb-4 ${
+        connecte ? "text-green-400" : "text-yellow-400"
+      }`}>
         {connecte
           ? "Vous avez rejoint le salon en temps réel !"
           : "Connexion au salon..."}
@@ -132,23 +136,81 @@ function EspaceSalon({ salonId, idParticipant }) {
         <p className="text-red-400 mb-4">{erreur}</p>
       )}
 
-      <div className="flex flex-wrap justify-center gap-4">
+      {/* Organisation principale du salon */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-        <Chat
-          messages={messages}
-          message={message}
-          setMessage={setMessage}
-          envoyerMessage={envoyerMessage}
-        />
+        {/* Colonne gauche : Vidéo et Playlist */}
+        <div className="lg:col-span-2 flex flex-col gap-6">
 
-        <Participants participants={participants} />
+          {/* F02 : Zone vidéo */}
+          <section className="bg-gray-900 rounded-xl p-4 border border-gray-800">
 
-      </div>
+            <h2 className="text-xl font-bold text-pink-400 mb-4">
+              Vidéo
+            </h2>
 
-      <div className="mt-4 text-center text-gray-400 text-sm">
-        {notifications.slice(-5).map((notification, index) => (
-          <p key={index}>{notification}</p>
-        ))}
+            <div className="aspect-video bg-black rounded-lg flex items-center justify-center">
+              <p className="text-gray-500">
+                Lecteur vidéo
+              </p>
+
+              {/* Intégrer le composant vidéo F02 ici */}
+            </div>
+
+          </section>
+
+          {/* F04 : Zone playlist */}
+          <section className="bg-gray-900 rounded-xl p-4 border border-gray-800">
+
+            <h2 className="text-xl font-bold text-pink-400 mb-4">
+              Playlist
+            </h2>
+
+            <div className="min-h-40 flex items-center justify-center">
+              <p className="text-gray-500">
+                Playlist du salon
+              </p>
+
+              {/* Intégrer le composant Playlist F04 ici */}
+            </div>
+
+          </section>
+
+        </div>
+
+        {/* Colonne droite : Chat et Participants */}
+        <div className="flex flex-col gap-6 min-w-0">
+
+          {/* F03 : Zone chat */}
+          <section className="bg-gray-900 rounded-xl p-4 border border-gray-800">
+
+            <Chat
+              messages={messages}
+              message={message}
+              setMessage={setMessage}
+              envoyerMessage={envoyerMessage}
+            />
+
+          </section>
+
+          {/* F03 : Zone participants */}
+          <section className="bg-gray-900 rounded-xl p-4 border border-gray-800">
+
+            <Participants participants={participants} />
+
+            {/* Notifications */}
+            <div className="mt-4 border-t border-gray-700 pt-3 text-gray-400 text-sm">
+
+              {notifications.slice(-5).map((notification, index) => (
+                <p key={index}>{notification}</p>
+              ))}
+
+            </div>
+
+          </section>
+
+        </div>
+
       </div>
 
     </div>
