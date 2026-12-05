@@ -16,6 +16,8 @@ const EVENEMENTS = {
   VIDEO_ETAT:          'video:etat',          // membre 2
   CHAT_MESSAGE:        'chat:message',        // membre 3
   SALON_PARTICIPANTS:  'salon:participants',  // membre 3
+  PARTICIPANT_CONNECTE: 'participant:connecte',
+ PARTICIPANT_DECONNECTE: 'participant:deconnecte',
   PLAYLIST_MODIFIEE:   'playlist:modifiee',   // membre 4
   HISTORIQUE_AJOUTE:   'historique:ajoute',   // membre 4
 };
@@ -56,6 +58,4 @@ const roomDuSalon = (salonId) => `salon:${salonId}`;
 // Clé localStorage où le frontend range l'identité d'un salon
 const cleStockage = (salonId) => `cowatch:${salonId}`;
 
-module.exports = { EVENEMENTS, ACTIONS_VIDEO, ERREURS, LIMITES, roomDuSalon, cleStockage };
-// Côté frontend (Vite/React) remplacer la ligne ci-dessus par :
-// export { EVENEMENTS, ACTIONS_VIDEO, ERREURS, LIMITES, roomDuSalon, cleStockage };
+export { EVENEMENTS, ACTIONS_VIDEO, ERREURS, LIMITES, roomDuSalon, cleStockage };

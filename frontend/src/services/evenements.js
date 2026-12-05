@@ -16,6 +16,8 @@ const EVENEMENTS = {
   VIDEO_ETAT:          'video:etat',          // membre 2
   CHAT_MESSAGE:        'chat:message',        // membre 3
   SALON_PARTICIPANTS:  'salon:participants',  // membre 3
+  PARTICIPANT_CONNECTE: 'participant:connecte',
+ PARTICIPANT_DECONNECTE: 'participant:deconnecte',
   PLAYLIST_MODIFIEE:   'playlist:modifiee',   // membre 4
   HISTORIQUE_AJOUTE:   'historique:ajoute',   // membre 4
 };
