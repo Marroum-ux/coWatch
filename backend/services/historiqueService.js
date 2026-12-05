@@ -34,7 +34,8 @@ export async function ajouterHistorique(idSalle, idYoutube) {
          VALUES ($1, $2)
          RETURNING id_element, id_youtube, date_visionnage
        )
-       SELECT ajout.id_element, ajout.id_youtube, v.titre, ajout.date_visionnage
+       SELECT ajout.id_element, ajout.id_youtube, v.titre,
+              ajout.date_visionnage AT TIME ZONE current_setting('TimeZone') AS date_visionnage
        FROM ajout
        JOIN video_youtube v ON v.id_youtube = ajout.id_youtube`,
       [idSalle, idYoutube]

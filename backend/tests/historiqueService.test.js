@@ -147,3 +147,45 @@ describe("ajouterHistorique (carte 4.14)", () => {
     assert.equal(emissions.length, 10);
   });
 });
+
+describe("Date de visionnage côté serveur (carte 4.15)", () => {
+  const procheDeMaintenant = (date) => Math.abs(new Date(date).getTime() - Date.now()) < 60000;
+
+  test("la date est toujours celle du serveur, même si on essaie d'en fournir une", async () => {
+    const entree = await ajouterHistorique(SALON_A, VIDEO_1, "2000-01-01T00:00:00Z");
+    assert.ok(procheDeMaintenant(entree.date_visionnage));
+  });
+
+  test("la date enregistrée en base n'est jamais vide", async () => {
+    await ajouterHistorique(SALON_A, VIDEO_1);
+    const r = await pool.query("SELECT count(*)::int AS n FROM element_historique WHERE id_salle = $1 AND date_visionnage IS NULL", [SALON_A]);
+    assert.equal(r.rows[0].n, 0);
+  });
+
+  test("deux lancements successifs : le second a une date égale ou plus récente", async () => {
+    const premier = await ajouterHistorique(SALON_A, VIDEO_1);
+    const second = await ajouterHistorique(SALON_A, VIDEO_2);
+    assert.ok(new Date(second.date_visionnage) >= new Date(premier.date_visionnage));
+  });
+
+  test("l'heure reste juste quand Node et PostgreSQL n'ont pas le même fuseau horaire", async () => {
+    const fuseauOriginal = process.env.TZ;
+    try {
+      for (const fuseau of ["America/New_York", "Asia/Tokyo", "UTC", "Europe/Paris"]) {
+        process.env.TZ = fuseau;
+        const entree = await ajouterHistorique(SALON_A, VIDEO_1);
+        assert.ok(procheDeMaintenant(entree.date_visionnage), `fuseau ${fuseau}`);
+      }
+    } finally {
+      if (fuseauOriginal === undefined) delete process.env.TZ;
+      else process.env.TZ = fuseauOriginal;
+    }
+  });
+
+  test("la date envoyée aux participants est au format ISO avec fuseau", async () => {
+    await ajouterHistorique(SALON_A, VIDEO_1);
+    const date = emissions[0].donnees.entree.date_visionnage;
+    assert.match(date, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    assert.ok(procheDeMaintenant(date));
+  });
+});
