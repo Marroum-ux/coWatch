@@ -9,6 +9,7 @@ import playlistRoutes from "./routes/playlistRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
 import { enregistrer as enregistrerSalon } from "./socket/salonHandler.js";
 import { enregistrer as enregistrerChat } from "./socket/chatHandler.js";
+import { initIO } from "./socket/io.js";
 
 
 const app = express();
@@ -25,6 +26,7 @@ app.use("/api/salons", playlistRoutes);
 const io = new Server(server, {
   cors: { origin: "http://localhost:5173" },
 });
+initIO(io);
 
 
 io.on("connection", (socket) => {

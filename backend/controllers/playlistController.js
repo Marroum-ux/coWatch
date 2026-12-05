@@ -5,6 +5,7 @@ import {
   listerPlaylist,
   supprimerElementPlaylist,
 } from "../services/playlistService.js";
+import { diffuserPlaylist } from "../socket/playlistSocket.js";
 
 
 export async function ajouterVideoController(req, res) {
@@ -37,6 +38,7 @@ export async function ajouterVideoController(req, res) {
     }
 
     const playlist = await listerPlaylist(idSalle);
+    diffuserPlaylist(idSalle, playlist);
 
     res.status(201).json({
       message: "Vidéo ajoutée à la playlist !",
@@ -109,6 +111,7 @@ export async function supprimerVideoController(req, res) {
     }
 
     const playlist = await listerPlaylist(idSalle);
+    diffuserPlaylist(idSalle, playlist);
     res.status(200).json({
       message: "Vidéo supprimée de la playlist.",
       playlist,
