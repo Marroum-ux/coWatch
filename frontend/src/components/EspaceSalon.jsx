@@ -1,12 +1,9 @@
-
-
-import socket from "../services/socket";
 import { useEffect, useRef, useState } from "react";
+import socket from "../services/socket";
 import { EVENEMENTS } from "../services/evenements";
 import Chat from "./Chat";
 import Participants from "./Participants";
 import LecteurVideo from "./LecteurVideo";
-
 
 function EspaceSalon({ salonId, idParticipant }) {
   const [participants, setParticipants] = useState([]);
@@ -14,8 +11,9 @@ function EspaceSalon({ salonId, idParticipant }) {
   const [message, setMessage] = useState("");
   const [notifications, setNotifications] = useState([]);
   const [erreur, setErreur] = useState("");
-  const lecteurRef = useRef(null);
   const [connecte, setConnecte] = useState(false);
+  const lecteurRef = useRef(null);
+  const videoActuelle = useRef(null); // identifiant YouTube déjà chargé
 
   useEffect(() => {
     let actif = true;
@@ -42,6 +40,24 @@ function EspaceSalon({ salonId, idParticipant }) {
         ...previous,
         `${participant.pseudonyme} a quitté le salon.`,
       ]);
+    }
+
+    // F02 : appliquer l'état de la vidéo reçu du serveur
+    function onVideoEtat(etat) {
+      const lecteur = lecteurRef.current;
+      if (!etat || !lecteur) return;
+
+      // Nouvelle vidéo : on la charge à la bonne position
+      if (etat.idYoutube !== videoActuelle.current) {
+        videoActuelle.current = etat.idYoutube;
+        lecteur.charger(etat.idYoutube, etat.position);
+        return;
+      }
+
+      // Même vidéo : on suit la position et la lecture/pause
+      lecteur.allerA(etat.position);
+      if (etat.enLecture) lecteur.lire();
+      else lecteur.pause();
     }
 
     function rejoindreRoom() {
@@ -77,6 +93,7 @@ function EspaceSalon({ salonId, idParticipant }) {
     socket.on(EVENEMENTS.CHAT_MESSAGE, onMessage);
     socket.on(EVENEMENTS.PARTICIPANT_CONNECTE, onArrivee);
     socket.on(EVENEMENTS.PARTICIPANT_DECONNECTE, onDepart);
+    socket.on(EVENEMENTS.VIDEO_ETAT, onVideoEtat);
 
     socket.on("connect", rejoindreRoom);
     socket.on("disconnect", onDisconnect);
@@ -95,6 +112,7 @@ function EspaceSalon({ salonId, idParticipant }) {
       socket.off(EVENEMENTS.CHAT_MESSAGE, onMessage);
       socket.off(EVENEMENTS.PARTICIPANT_CONNECTE, onArrivee);
       socket.off(EVENEMENTS.PARTICIPANT_DECONNECTE, onDepart);
+      socket.off(EVENEMENTS.VIDEO_ETAT, onVideoEtat);
 
       socket.off("connect", rejoindreRoom);
       socket.off("disconnect", onDisconnect);
@@ -123,7 +141,6 @@ function EspaceSalon({ salonId, idParticipant }) {
     );
   }
 
- 
   return (
     <div className="w-full max-w-7xl mx-auto mt-8 p-4">
 
@@ -156,7 +173,6 @@ function EspaceSalon({ salonId, idParticipant }) {
             <div className="aspect-video bg-black rounded-lg overflow-hidden">
               <LecteurVideo
                 ref={lecteurRef}
-               
                 onPret={() => console.log("Lecteur prêt")}
                 onEtatChange={(etat) => console.log("État :", etat)}
               />
