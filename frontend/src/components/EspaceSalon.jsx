@@ -1,9 +1,12 @@
 
-import { useEffect, useState } from "react";
+
 import socket from "../services/socket";
+import { useEffect, useRef, useState } from "react";
 import { EVENEMENTS } from "../services/evenements";
 import Chat from "./Chat";
 import Participants from "./Participants";
+import LecteurVideo from "./LecteurVideo";
+
 
 function EspaceSalon({ salonId, idParticipant }) {
   const [participants, setParticipants] = useState([]);
@@ -11,6 +14,7 @@ function EspaceSalon({ salonId, idParticipant }) {
   const [message, setMessage] = useState("");
   const [notifications, setNotifications] = useState([]);
   const [erreur, setErreur] = useState("");
+  const lecteurRef = useRef(null);
   const [connecte, setConnecte] = useState(false);
 
   useEffect(() => {
@@ -149,12 +153,13 @@ function EspaceSalon({ salonId, idParticipant }) {
               Vidéo
             </h2>
 
-            <div className="aspect-video bg-black rounded-lg flex items-center justify-center">
-              <p className="text-gray-500">
-                Lecteur vidéo
-              </p>
-
-              {/* Intégrer le composant vidéo F02 ici */}
+            <div className="aspect-video bg-black rounded-lg overflow-hidden">
+              <LecteurVideo
+                ref={lecteurRef}
+                videoId="NR7IzJ6cNCI"
+                onPret={() => console.log("Lecteur prêt")}
+                onEtatChange={(etat) => console.log("État :", etat)}
+              />
             </div>
 
           </section>

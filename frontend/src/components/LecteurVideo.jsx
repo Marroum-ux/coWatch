@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 
 // Charge le script YouTube une seule fois
 function chargerApiYouTube() {
@@ -18,36 +18,70 @@ function chargerApiYouTube() {
   });
 }
 
-export default function LecteurVideo({ videoId }) {
+const LecteurVideo = forwardRef(function LecteurVideo(
+  { videoId, onPret, onEtatChange },
+  ref
+) {
   const conteneur = useRef(null);
   const lecteur = useRef(null);
+  const pret = useRef(false);
 
+  // Garder les fonctions du parent à jour sans recréer le lecteur
+  const rappels = useRef({ onPret, onEtatChange });
+  rappels.current = { onPret, onEtatChange };
+
+  // Création du lecteur (une seule fois)
   useEffect(() => {
     let annule = false;
 
     chargerApiYouTube().then((YT) => {
       if (annule) return;
-      // YouTube remplace ce div par une iframe
       const cible = document.createElement("div");
       conteneur.current.appendChild(cible);
 
       lecteur.current = new YT.Player(cible, {
-        videoId,
-        width: "640",
-        height: "360",
+        width: "100%",
+        height: "100%",
+        videoId: videoId || undefined,
+        playerVars: { rel: 0, playsinline: 1 },
         events: {
-          onReady: () => console.log("Lecteur prêt"),
-          onStateChange: (e) => console.log("État :", e.data),
+          onReady: () => {
+            pret.current = true;
+            if (rappels.current.onPret) rappels.current.onPret();
+          },
+          onStateChange: (e) => {
+            if (rappels.current.onEtatChange) rappels.current.onEtatChange(e.data);
+          },
         },
       });
     });
 
     return () => {
       annule = true;
+      pret.current = false;
       if (lecteur.current) lecteur.current.destroy();
+      lecteur.current = null;
       if (conteneur.current) conteneur.current.innerHTML = "";
     };
-  }, [videoId]);
+  }, []);
 
-  return <div ref={conteneur} />;
-}
+  // Appelle une fonction du lecteur seulement s'il est prêt
+  function appeler(nom, ...args) {
+    if (!pret.current || !lecteur.current) return undefined;
+    return lecteur.current[nom](...args);
+  }
+
+  // Fonctions utilisables par le salon
+  useImperativeHandle(ref, () => ({
+    lire: () => appeler("playVideo"),
+    pause: () => appeler("pauseVideo"),
+    allerA: (secondes) => appeler("seekTo", secondes, true),
+    charger: (id, debut = 0) =>
+      appeler("loadVideoById", { videoId: id, startSeconds: debut }),
+    position: () => appeler("getCurrentTime") ?? 0,
+  }));
+
+  return <div ref={conteneur} className="w-full h-full" />;
+});
+
+export default LecteurVideo;
