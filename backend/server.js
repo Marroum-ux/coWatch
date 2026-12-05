@@ -9,6 +9,7 @@ import playlistRoutes from "./routes/playlistRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
 import { enregistrer as enregistrerSalon } from "./socket/salonHandler.js";
 import { enregistrer as enregistrerChat } from "./socket/chatHandler.js";
+import { enregistrer as enregistrerVideo } from "./socket/videoHandler.js";
 import { initIO } from "./socket/io.js";
 
 
@@ -38,6 +39,9 @@ io.on("connection", (socket) => {
   // F03 : chat
   enregistrerChat(io, socket);
 
+  // F02 : vidéo synchronisée
+  enregistrerVideo(io, socket);
+
 
   socket.on("disconnect", () => {
     console.log("Client disconnected:", socket.id);
@@ -47,4 +51,3 @@ io.on("connection", (socket) => {
 server.listen(3000, () => {
   console.log("Server running on http://localhost:3000");
 });
-
