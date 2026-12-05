@@ -156,7 +156,7 @@ function EspaceSalon({ salonId, idParticipant }) {
             <div className="aspect-video bg-black rounded-lg overflow-hidden">
               <LecteurVideo
                 ref={lecteurRef}
-                videoId="NR7IzJ6cNCI"
+               
                 onPret={() => console.log("Lecteur prêt")}
                 onEtatChange={(etat) => console.log("État :", etat)}
               />

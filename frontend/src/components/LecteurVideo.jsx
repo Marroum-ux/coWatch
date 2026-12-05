@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 // Charge le script YouTube une seule fois
 function chargerApiYouTube() {
@@ -18,17 +18,57 @@ function chargerApiYouTube() {
   });
 }
 
+// Codes d'erreur envoyés par YouTube
+function messageErreur(code) {
+  switch (code) {
+    case 2:
+      return "Identifiant de vidéo invalide.";
+    case 5:
+      return "Cette vidéo ne peut pas être lue dans le navigateur.";
+    case 100:
+      return "Vidéo introuvable : elle a été supprimée ou est privée.";
+    case 101:
+    case 150:
+      return "Le propriétaire de cette vidéo interdit sa lecture sur d'autres sites.";
+    default:
+      return "Impossible de lire cette vidéo.";
+  }
+}
+
 const LecteurVideo = forwardRef(function LecteurVideo(
-  { videoId, onPret, onEtatChange },
+  { videoId, onPret, onEtatChange, onErreur },
   ref
 ) {
   const conteneur = useRef(null);
   const lecteur = useRef(null);
   const pret = useRef(false);
+  const [aVideo, setAVideo] = useState(Boolean(videoId));
+  const [erreur, setErreur] = useState("");
 
   // Garder les fonctions du parent à jour sans recréer le lecteur
-  const rappels = useRef({ onPret, onEtatChange });
-  rappels.current = { onPret, onEtatChange };
+  const rappels = useRef({ onPret, onEtatChange, onErreur });
+  rappels.current = { onPret, onEtatChange, onErreur };
+
+  // Affiche l'erreur et prévient le parent
+  function signalerErreur(code) {
+    const message = messageErreur(code);
+    setErreur(message);
+    if (rappels.current.onErreur) rappels.current.onErreur(code, message);
+  }
+
+  // YouTube rejette parfois un identifiant invalide en dehors de onError
+  // ("Uncaught (in promise) Error: Invalid video id") : on l'attrape ici
+  useEffect(() => {
+    function surRejet(event) {
+      const texte = String(event.reason?.message || event.reason || "");
+      if (texte.includes("Invalid video id")) {
+        event.preventDefault();
+        signalerErreur(2);
+      }
+    }
+    window.addEventListener("unhandledrejection", surRejet);
+    return () => window.removeEventListener("unhandledrejection", surRejet);
+  }, []);
 
   // Création du lecteur (une seule fois)
   useEffect(() => {
@@ -39,10 +79,9 @@ const LecteurVideo = forwardRef(function LecteurVideo(
       const cible = document.createElement("div");
       conteneur.current.appendChild(cible);
 
-      lecteur.current = new YT.Player(cible, {
+      const options = {
         width: "100%",
         height: "100%",
-        videoId: videoId || undefined,
         playerVars: { rel: 0, playsinline: 1 },
         events: {
           onReady: () => {
@@ -52,8 +91,18 @@ const LecteurVideo = forwardRef(function LecteurVideo(
           onStateChange: (e) => {
             if (rappels.current.onEtatChange) rappels.current.onEtatChange(e.data);
           },
+          onError: (e) => signalerErreur(e.data),
         },
-      });
+      };
+
+      // N'ajouter videoId que s'il existe (sinon YouTube lit "undefined")
+      if (videoId) options.videoId = videoId;
+
+      try {
+        lecteur.current = new YT.Player(cible, options);
+      } catch (err) {
+        signalerErreur(2);
+      }
     });
 
     return () => {
@@ -76,12 +125,35 @@ const LecteurVideo = forwardRef(function LecteurVideo(
     lire: () => appeler("playVideo"),
     pause: () => appeler("pauseVideo"),
     allerA: (secondes) => appeler("seekTo", secondes, true),
-    charger: (id, debut = 0) =>
-      appeler("loadVideoById", { videoId: id, startSeconds: debut }),
+    charger: (id, debut = 0) => {
+      setErreur("");
+      setAVideo(true);
+      try {
+        return appeler("loadVideoById", { videoId: id, startSeconds: debut });
+      } catch (err) {
+        signalerErreur(2);
+      }
+    },
     position: () => appeler("getCurrentTime") ?? 0,
   }));
 
-  return <div ref={conteneur} className="w-full h-full" />;
+  return (
+    <div className="relative w-full h-full">
+      <div ref={conteneur} className="w-full h-full" />
+
+      {!aVideo && !erreur && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black text-gray-500">
+          Aucune vidéo pour le moment
+        </div>
+      )}
+
+      {erreur && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/80 text-red-400 p-4 text-center">
+          {erreur}
+        </div>
+      )}
+    </div>
+  );
 });
 
 export default LecteurVideo;
