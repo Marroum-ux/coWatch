@@ -2,6 +2,8 @@ import { useState } from "react";
 import axios from "axios";
 import Playlist from "../components/Playlist";
 import PlaylistSalon from "../components/PlaylistSalon";
+import socket from "../services/socket";
+import { EVENEMENTS } from "../services/evenements";
 
 const videosExemple = [
   { id_element: 3, id_youtube: "kJQP7kiw5Fk", titre: "Luis Fonsi - Despacito ft. Daddy Yankee", position: 3 },
@@ -35,65 +37,108 @@ function Bouton({ actif, onClick, children }) {
   );
 }
 
-function DemoServeurReel({ estCreateur }) {
-  const [saisie, setSaisie] = useState("");
-  const [idSalle, setIdSalle] = useState("");
-  const [idParticipant, setIdParticipant] = useState("");
+const API = "http://localhost:3000/api";
+
+function rejoindreRoom(salonId, idParticipant, surReponse) {
+  const envoyer = () =>
+    socket.emit(EVENEMENTS.SALON_REJOINDRE, { salonId, idParticipant }, (r) => surReponse(Boolean(r?.ok)));
+  if (socket.connected) {
+    envoyer();
+  } else {
+    socket.once("connect", envoyer);
+    socket.connect();
+  }
+}
+
+function DemoServeurReel() {
+  const [session, setSession] = useState(null);
+  const [code, setCode] = useState("");
+  const [saisieId, setSaisieId] = useState("");
+  const [enDirect, setEnDirect] = useState(false);
   const [message, setMessage] = useState("");
 
-  async function creerSalonTest() {
+  function ouvrir(nouvelleSession) {
     setMessage("");
+    setEnDirect(false);
+    setSession(nouvelleSession);
+    if (nouvelleSession.idParticipant) {
+      rejoindreRoom(nouvelleSession.idSalle, nouvelleSession.idParticipant, setEnDirect);
+    }
+  }
+
+  async function creerSalonTest() {
     try {
-      const reponse = await axios.post("http://localhost:3000/api/salons", { pseudonyme: "Démo" });
-      const id = reponse.data.salon.idSalle;
-      setSaisie(id);
-      setIdSalle(id);
-      setIdParticipant(reponse.data.salon.idParticipant);
+      const { salon } = (await axios.post(`${API}/salons`, { pseudonyme: "Créateur démo" })).data;
+      ouvrir({ ...salon, role: "createur" });
     } catch {
       setMessage("Impossible de créer un salon : le backend est-il lancé ?");
     }
   }
 
+  async function rejoindreParCode(e) {
+    e.preventDefault();
+    try {
+      const reponse = await axios.post(
+        `${API}/salons/code/${encodeURIComponent(code.trim())}/rejoindre`,
+        { pseudonyme: "Invité démo" }
+      );
+      ouvrir({ ...reponse.data.participant, codeInvitation: code.trim(), role: "invite" });
+    } catch (error) {
+      setMessage(error.response?.data?.message || "Impossible de rejoindre ce salon.");
+    }
+  }
+
+  const champ = "flex-1 border border-gray-700 bg-transparent rounded p-2 text-sm";
+  const bouton = "bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded";
+
   return (
     <div className="w-full max-w-md border-t border-gray-700 pt-6 mt-6 flex flex-col items-center gap-3">
       <h2 className="text-2xl font-bold text-pink-400">Test avec le vrai serveur</h2>
 
-      <button onClick={creerSalonTest} className="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded">
-        Créer un salon de test
+      <button onClick={creerSalonTest} className={bouton}>
+        Créer un salon (créateur)
       </button>
+
+      <form className="flex gap-2 w-full" onSubmit={rejoindreParCode}>
+        <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="code d'invitation" className={champ} />
+        <button type="submit" className={bouton}>Rejoindre (invité)</button>
+      </form>
 
       <form
         className="flex gap-2 w-full"
         onSubmit={(e) => {
           e.preventDefault();
-          const id = saisie.trim();
-          if (id !== idSalle) setIdParticipant("");
-          setIdSalle(id);
+          ouvrir({ idSalle: saisieId.trim(), idParticipant: "", role: "aucun" });
         }}
       >
-        <input
-          value={saisie}
-          onChange={(e) => setSaisie(e.target.value)}
-          placeholder="ou colle l'identifiant d'un salon"
-          className="flex-1 border border-gray-700 bg-transparent rounded p-2 text-sm"
-        />
-        <button type="submit" className="bg-gray-700 hover:bg-gray-600 px-3 rounded">
-          Charger
-        </button>
+        <input value={saisieId} onChange={(e) => setSaisieId(e.target.value)} placeholder="identifiant d'un salon (sans compte)" className={champ} />
+        <button type="submit" className={bouton}>Charger</button>
       </form>
 
       {message && <p className="text-red-400">{message}</p>}
-      {idSalle && <p className="text-gray-400 text-sm break-all">Salon : {idSalle}</p>}
-      {idSalle && (
-        <p className="text-gray-400 text-sm break-all">
-          {idParticipant
-            ? `Connecté comme créateur (${idParticipant})`
-            : "Aucun identifiant de participant : le serveur refusera l'ajout et la suppression."}
-        </p>
+
+      {session && (
+        <div className="text-gray-400 text-sm break-all w-full">
+          <p>Salon : {session.idSalle}</p>
+          {session.codeInvitation && <p>Code d'invitation : <span className="text-white font-bold">{session.codeInvitation}</span></p>}
+          <p>
+            {session.role === "createur" && "Vous êtes le créateur."}
+            {session.role === "invite" && "Vous êtes un invité."}
+            {session.role === "aucun" && "Sans identifiant : le serveur refusera l'ajout et la suppression."}
+          </p>
+          <p className={enDirect ? "text-green-400" : "text-gray-500"}>
+            {enDirect ? "Temps réel : connecté à la room du salon" : "Temps réel : non connecté"}
+          </p>
+        </div>
       )}
 
-      {idSalle && (
-        <PlaylistSalon idSalle={idSalle} idParticipant={idParticipant} estCreateur={estCreateur} />
+      {session && (
+        <PlaylistSalon
+          key={`${session.idSalle}:${session.idParticipant}`}
+          idSalle={session.idSalle}
+          idParticipant={session.idParticipant}
+          estCreateur={session.role !== "invite"}
+        />
       )}
     </div>
   );
@@ -174,7 +219,7 @@ function PlaylistDemo() {
         onSupprimer={supprimerVideo}
       />
 
-      <DemoServeurReel estCreateur={estCreateur} />
+      <DemoServeurReel />
     </div>
   );
 }
