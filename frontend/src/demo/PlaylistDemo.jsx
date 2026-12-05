@@ -40,6 +40,7 @@ function Bouton({ actif, onClick, children }) {
 function DemoServeurReel({ estCreateur }) {
   const [saisie, setSaisie] = useState("");
   const [idSalle, setIdSalle] = useState("");
+  const [idParticipant, setIdParticipant] = useState("");
   const [message, setMessage] = useState("");
 
   async function creerSalonTest() {
@@ -50,6 +51,7 @@ function DemoServeurReel({ estCreateur }) {
       const id = reponse.data.salon.idSalle;
       setSaisie(id);
       setIdSalle(id);
+      setIdParticipant(reponse.data.salon.idParticipant);
     } catch {
       setMessage("Impossible de créer un salon : le backend est-il lancé ?");
     }
@@ -67,7 +69,9 @@ function DemoServeurReel({ estCreateur }) {
         className="flex gap-2 w-full"
         onSubmit={(e) => {
           e.preventDefault();
-          setIdSalle(saisie.trim());
+          const id = saisie.trim();
+          if (id !== idSalle) setIdParticipant("");
+          setIdSalle(id);
         }}
       >
         <input
@@ -83,8 +87,17 @@ function DemoServeurReel({ estCreateur }) {
 
       {message && <p className="text-red-400">{message}</p>}
       {idSalle && <p className="text-gray-400 text-sm break-all">Salon : {idSalle}</p>}
+      {idSalle && (
+        <p className="text-gray-400 text-sm break-all">
+          {idParticipant
+            ? `Connecté comme créateur (${idParticipant})`
+            : "Aucun identifiant de participant : le serveur refusera l'ajout et la suppression."}
+        </p>
+      )}
 
-      {idSalle && <PlaylistSalon idSalle={idSalle} estCreateur={estCreateur} />}
+      {idSalle && (
+        <PlaylistSalon idSalle={idSalle} idParticipant={idParticipant} estCreateur={estCreateur} />
+      )}
     </div>
   );
 }
