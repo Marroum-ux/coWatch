@@ -27,7 +27,6 @@ function Playlist({
     }
   }
 
-  // Tri par position sans modifier le tableau reçu
   const videosTriees = [...videos].sort((a, b) => a.position - b.position);
 
   return (
@@ -69,7 +68,6 @@ function Playlist({
                 {index + 1}
               </span>
 
-              {/* Taille fixe + fond gris : la ligne garde sa forme même si l'image ne charge pas */}
               <img
                 src={urlMiniature(video.id_youtube)}
                 alt={`Miniature de ${video.titre}`}

@@ -3,7 +3,6 @@ import Playlist from "./Playlist";
 import { chargerPlaylist, ajouterVideo, supprimerVideo } from "../services/playlistApi";
 
 function PlaylistSalon({ idSalle, idParticipant, estCreateur = false }) {
-  // Résultat du dernier chargement, associé au salon pour lequel il a été fait
   const [resultat, setResultat] = useState({ idSalle: null, videos: [], erreur: "" });
 
   useEffect(() => {

@@ -3,7 +3,6 @@ import axios from "axios";
 import Playlist from "../components/Playlist";
 import PlaylistSalon from "../components/PlaylistSalon";
 
-// Volontairement dans le désordre pour vérifier le tri par position
 const videosExemple = [
   { id_element: 3, id_youtube: "kJQP7kiw5Fk", titre: "Luis Fonsi - Despacito ft. Daddy Yankee", position: 3 },
   { id_element: 1, id_youtube: "dQw4w9WgXcQ", titre: "Rick Astley - Never Gonna Give You Up", position: 1 },
@@ -36,7 +35,6 @@ function Bouton({ actif, onClick, children }) {
   );
 }
 
-// Partie 2 : la vraie playlist d'un salon, chargée depuis le serveur
 function DemoServeurReel({ estCreateur }) {
   const [saisie, setSaisie] = useState("");
   const [idSalle, setIdSalle] = useState("");
@@ -46,7 +44,6 @@ function DemoServeurReel({ estCreateur }) {
   async function creerSalonTest() {
     setMessage("");
     try {
-      // Le pseudonyme est demandé par la version de Khadidja, ignoré par celle de main
       const reponse = await axios.post("http://localhost:3000/api/salons", { pseudonyme: "Démo" });
       const id = reponse.data.salon.idSalle;
       setSaisie(id);
@@ -108,7 +105,6 @@ function PlaylistDemo() {
   const [serveurEnPanne, setServeurEnPanne] = useState(false);
   const [videos, setVideos] = useState(videosExemple);
 
-  // Simule la future route POST /api/salons/:id/playlist (carte 4.6)
   async function ajouterVideo(idYoutube) {
     await attendre(600);
     if (serveurEnPanne) {

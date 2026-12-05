@@ -8,7 +8,6 @@ const SALON_A = "test-playlist-A";
 const SALON_B = "test-playlist-B";
 const createurDe = (idSalle) => `${idSalle}-createur`;
 const participantDe = (idSalle) => `${idSalle}-participant`;
-// Identifiants au bon format (11 caractères) réservés aux tests
 const VIDEO_1 = "TESTvideo01";
 const VIDEO_2 = "TESTvideo02";
 const VIDEO_INCONNUE = "TESTinconnu";
