@@ -54,3 +54,21 @@ export async function ajouterHistorique(idSalle, idYoutube) {
   diffuserEntreeHistorique(idSalle, entree);
   return entree;
 }
+
+export async function historiqueExiste(idSalle) {
+  const resultat = await pool.query("SELECT 1 FROM historique WHERE id_salle = $1", [idSalle]);
+  return resultat.rowCount === 1;
+}
+
+export async function listerHistorique(idSalle) {
+  const resultat = await pool.query(
+    `SELECT e.id_element, e.id_youtube, v.titre,
+            e.date_visionnage AT TIME ZONE current_setting('TimeZone') AS date_visionnage
+     FROM element_historique e
+     JOIN video_youtube v ON v.id_youtube = e.id_youtube
+     WHERE e.id_salle = $1
+     ORDER BY e.date_visionnage DESC, e.id_element DESC`,
+    [idSalle]
+  );
+  return resultat.rows;
+}
