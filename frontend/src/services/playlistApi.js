@@ -10,6 +10,10 @@ function messageErreur(error, messageParDefaut) {
   return erreur;
 }
 
+function entetesParticipant(idParticipant) {
+  return idParticipant ? { headers: { "X-Id-Participant": idParticipant } } : {};
+}
+
 export async function chargerPlaylist(idSalle) {
   try {
     const reponse = await axios.get(`${API}/salons/${encodeURIComponent(idSalle)}/playlist`);
@@ -19,14 +23,27 @@ export async function chargerPlaylist(idSalle) {
   }
 }
 
-export async function ajouterVideo(idSalle, url) {
+export async function ajouterVideo(idSalle, url, idParticipant) {
   try {
     const reponse = await axios.post(
       `${API}/salons/${encodeURIComponent(idSalle)}/playlist`,
-      { url }
+      { url },
+      entetesParticipant(idParticipant)
     );
     return reponse.data;
   } catch (error) {
     throw messageErreur(error, "Impossible d'ajouter la vidéo.");
+  }
+}
+
+export async function supprimerVideo(idSalle, idElement, idParticipant) {
+  try {
+    const reponse = await axios.delete(
+      `${API}/salons/${encodeURIComponent(idSalle)}/playlist/${encodeURIComponent(idElement)}`,
+      entetesParticipant(idParticipant)
+    );
+    return reponse.data;
+  } catch (error) {
+    throw messageErreur(error, "Impossible de supprimer la vidéo.");
   }
 }
