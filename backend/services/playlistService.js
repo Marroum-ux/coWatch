@@ -67,3 +67,11 @@ export async function ajouterVideoPlaylist(idSalle, video) {
     client.release();
   }
 }
+
+export async function supprimerElementPlaylist(idSalle, idElement) {
+  const resultat = await pool.query(
+    "DELETE FROM element_playlist WHERE id_salle = $1 AND id_element = $2",
+    [idSalle, idElement]
+  );
+  return resultat.rowCount === 1;
+}

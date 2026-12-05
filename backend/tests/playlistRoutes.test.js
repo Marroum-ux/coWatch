@@ -3,10 +3,23 @@ import assert from "node:assert/strict";
 import express from "express";
 import pool from "../config/db.js";
 import playlistRoutes from "../routes/playlistRoutes.js";
+import { initIO } from "../socket/io.js";
+
+const emissions = [];
+let ioEnPanne = false;
+const fauxIO = {
+  to: (room) => ({
+    emit: (evenement, donnees) => {
+      if (ioEnPanne) throw new Error("socket indisponible");
+      emissions.push({ room, evenement, donnees: JSON.parse(JSON.stringify(donnees)) });
+    },
+  }),
+};
 
 const SALON_A = "test-playlist-A";
 const SALON_B = "test-playlist-B";
-// Identifiants au bon format (11 caractères) réservés aux tests
+const createurDe = (idSalle) => `${idSalle}-createur`;
+const participantDe = (idSalle) => `${idSalle}-participant`;
 const VIDEO_1 = "TESTvideo01";
 const VIDEO_2 = "TESTvideo02";
 const VIDEO_INCONNUE = "TESTinconnu";
@@ -38,10 +51,14 @@ globalThis.fetch = async (adresse, options) => {
 let serveur;
 let base;
 
-async function poster(idSalle, corps) {
+function entetes(idParticipant) {
+  return idParticipant ? { "X-Id-Participant": idParticipant } : {};
+}
+
+async function poster(idSalle, corps, idParticipant = createurDe(idSalle)) {
   const reponse = await fetch(`${base}/api/salons/${idSalle}/playlist`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...entetes(idParticipant) },
     body: corps === undefined ? undefined : JSON.stringify(corps),
   });
   return { statut: reponse.status, corps: await reponse.json() };
@@ -49,6 +66,14 @@ async function poster(idSalle, corps) {
 
 async function lire(idSalle) {
   const reponse = await fetch(`${base}/api/salons/${idSalle}/playlist`);
+  return { statut: reponse.status, corps: await reponse.json() };
+}
+
+async function supprimer(idSalle, idElement, idParticipant = createurDe(idSalle)) {
+  const reponse = await fetch(`${base}/api/salons/${idSalle}/playlist/${idElement}`, {
+    method: "DELETE",
+    headers: entetes(idParticipant),
+  });
   return { statut: reponse.status, corps: await reponse.json() };
 }
 
@@ -76,9 +101,15 @@ async function creerSalonTest(idSalle) {
   await pool.query("INSERT INTO salon (id_salle, code_invitation) VALUES ($1, $1)", [idSalle]);
   await pool.query("INSERT INTO playlist (id_salle) VALUES ($1)", [idSalle]);
   await pool.query("INSERT INTO historique (id_salle) VALUES ($1)", [idSalle]);
+  await pool.query(
+    `INSERT INTO participant_salon (id_salle, id_participant, pseudonyme, est_createur)
+     VALUES ($1, $2, 'Créateur', TRUE), ($1, $3, 'Invité', FALSE)`,
+    [idSalle, createurDe(idSalle), participantDe(idSalle)]
+  );
 }
 
 before(async () => {
+  initIO(fauxIO);
   const app = express();
   app.use(express.json());
   app.use("/api/salons", playlistRoutes);
@@ -94,6 +125,8 @@ beforeEach(async () => {
   await creerSalonTest(SALON_B);
   appelsYoutube = 0;
   youtubeEnPanne = false;
+  emissions.length = 0;
+  ioEnPanne = false;
 });
 
 after(async () => {
@@ -262,5 +295,214 @@ describe("GET /api/salons/:idSalle/playlist", () => {
     appelsYoutube = 0;
     await lire(SALON_A);
     assert.equal(appelsYoutube, 0);
+  });
+});
+
+describe("DELETE /api/salons/:idSalle/playlist/:idElement", () => {
+  test("supprime la vidéo : 200 et playlist à jour renvoyée", async () => {
+    const a = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    await poster(SALON_A, { url: VIDEO_2 });
+    const { statut, corps } = await supprimer(SALON_A, a.id_element);
+    assert.equal(statut, 200);
+    assert.deepEqual(corps.playlist.map((e) => e.id_youtube), [VIDEO_2]);
+    assert.equal(await nombreElements(SALON_A), 1);
+  });
+
+  test("les positions des autres vidéos ne bougent pas, un nouvel ajout va à la fin", async () => {
+    await poster(SALON_A, { url: VIDEO_1 });
+    const milieu = (await poster(SALON_A, { url: VIDEO_2 })).corps.element;
+    await poster(SALON_A, { url: VIDEO_1 });
+    const { corps } = await supprimer(SALON_A, milieu.id_element);
+    assert.deepEqual(corps.playlist.map((e) => e.position), [1, 3]);
+    const ajout = await poster(SALON_A, { url: VIDEO_2 });
+    assert.equal(ajout.corps.element.position, 4);
+  });
+
+  test("doublon : seule la ligne choisie est supprimée", async () => {
+    const premier = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    const second = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    const { corps } = await supprimer(SALON_A, second.id_element);
+    assert.deepEqual(corps.playlist.map((e) => e.id_element), [premier.id_element]);
+  });
+
+  test("le catalogue video_youtube et l'historique ne sont pas touchés", async () => {
+    const a = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    await pool.query("INSERT INTO element_historique (id_salle, id_youtube) VALUES ($1, $2)", [SALON_A, VIDEO_1]);
+    await supprimer(SALON_A, a.id_element);
+    const v = await pool.query("SELECT count(*)::int AS n FROM video_youtube WHERE id_youtube = $1", [VIDEO_1]);
+    const h = await pool.query("SELECT count(*)::int AS n FROM element_historique WHERE id_salle = $1", [SALON_A]);
+    assert.equal(v.rows[0].n, 1);
+    assert.equal(h.rows[0].n, 1);
+  });
+
+  test("vidéo d'un autre salon : 404 ELEMENT_INTROUVABLE et rien supprimé", async () => {
+    const b = (await poster(SALON_B, { url: VIDEO_1 })).corps.element;
+    const { statut, corps } = await supprimer(SALON_A, b.id_element);
+    assert.equal(statut, 404);
+    assert.equal(corps.erreur, "ELEMENT_INTROUVABLE");
+    assert.equal(await nombreElements(SALON_B), 1);
+  });
+
+  test("supprimer deux fois : 404 ELEMENT_INTROUVABLE la deuxième fois", async () => {
+    const a = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    assert.equal((await supprimer(SALON_A, a.id_element)).statut, 200);
+    const { statut, corps } = await supprimer(SALON_A, a.id_element);
+    assert.equal(statut, 404);
+    assert.equal(corps.erreur, "ELEMENT_INTROUVABLE");
+  });
+
+  test("identifiant invalide : 400 ELEMENT_INVALIDE", async () => {
+    for (const id of ["abc", "0", "-3", "1.5"]) {
+      const { statut, corps } = await supprimer(SALON_A, id);
+      assert.equal(statut, 400, `id ${id}`);
+      assert.equal(corps.erreur, "ELEMENT_INVALIDE");
+    }
+  });
+
+  test("salon inexistant : 404 SALON_INTROUVABLE", async () => {
+    const { statut, corps } = await supprimer("test-playlist-inexistant", 1);
+    assert.equal(statut, 404);
+    assert.equal(corps.erreur, "SALON_INTROUVABLE");
+  });
+
+  test("le DELETE n'appelle jamais YouTube", async () => {
+    const a = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    appelsYoutube = 0;
+    await supprimer(SALON_A, a.id_element);
+    assert.equal(appelsYoutube, 0);
+  });
+});
+
+describe("Droits du créateur (carte 4.9)", () => {
+  test("POST sans identifiant : 401 PARTICIPANT_ABSENT, rien enregistré, YouTube pas appelé", async () => {
+    const { statut, corps } = await poster(SALON_A, { url: VIDEO_1 }, null);
+    assert.equal(statut, 401);
+    assert.equal(corps.erreur, "PARTICIPANT_ABSENT");
+    assert.equal(await nombreElements(SALON_A), 0);
+    assert.equal(appelsYoutube, 0);
+  });
+
+  test("POST par un participant non créateur : 403 NON_CREATEUR, rien enregistré", async () => {
+    const { statut, corps } = await poster(SALON_A, { url: VIDEO_1 }, participantDe(SALON_A));
+    assert.equal(statut, 403);
+    assert.equal(corps.erreur, "NON_CREATEUR");
+    assert.equal(await nombreElements(SALON_A), 0);
+    assert.equal(appelsYoutube, 0);
+  });
+
+  test("POST avec un identifiant inconnu : 403 PARTICIPANT_INCONNU", async () => {
+    const { statut, corps } = await poster(SALON_A, { url: VIDEO_1 }, "inconnu");
+    assert.equal(statut, 403);
+    assert.equal(corps.erreur, "PARTICIPANT_INCONNU");
+  });
+
+  test("le créateur d'un salon n'a aucun droit sur un autre salon", async () => {
+    const { statut, corps } = await poster(SALON_A, { url: VIDEO_1 }, createurDe(SALON_B));
+    assert.equal(statut, 403);
+    assert.equal(corps.erreur, "PARTICIPANT_INCONNU");
+    assert.equal(await nombreElements(SALON_A), 0);
+  });
+
+  test("identifiant trop long : 401 PARTICIPANT_ABSENT", async () => {
+    const { statut } = await poster(SALON_A, { url: VIDEO_1 }, "x".repeat(101));
+    assert.equal(statut, 401);
+  });
+
+  test("DELETE sans identifiant : 401, la vidéo reste", async () => {
+    const a = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    const { statut } = await supprimer(SALON_A, a.id_element, null);
+    assert.equal(statut, 401);
+    assert.equal(await nombreElements(SALON_A), 1);
+  });
+
+  test("DELETE par un participant non créateur : 403 NON_CREATEUR, la vidéo reste", async () => {
+    const a = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    const { statut, corps } = await supprimer(SALON_A, a.id_element, participantDe(SALON_A));
+    assert.equal(statut, 403);
+    assert.equal(corps.erreur, "NON_CREATEUR");
+    assert.equal(await nombreElements(SALON_A), 1);
+  });
+
+  test("DELETE par le créateur d'un autre salon : 403, la vidéo reste", async () => {
+    const a = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    const { statut } = await supprimer(SALON_A, a.id_element, createurDe(SALON_B));
+    assert.equal(statut, 403);
+    assert.equal(await nombreElements(SALON_A), 1);
+  });
+
+  test("le créateur peut ajouter et supprimer", async () => {
+    const ajout = await poster(SALON_A, { url: VIDEO_1 }, createurDe(SALON_A));
+    assert.equal(ajout.statut, 201);
+    const suppr = await supprimer(SALON_A, ajout.corps.element.id_element, createurDe(SALON_A));
+    assert.equal(suppr.statut, 200);
+  });
+
+  test("GET reste accessible à tous, sans identifiant", async () => {
+    await poster(SALON_A, { url: VIDEO_1 });
+    const { statut, corps } = await lire(SALON_A);
+    assert.equal(statut, 200);
+    assert.equal(corps.playlist.length, 1);
+  });
+
+  test("salon inexistant : 404 SALON_INTROUVABLE même avec un identifiant", async () => {
+    const { statut, corps } = await poster("test-playlist-inexistant", { url: VIDEO_1 }, "quelquun");
+    assert.equal(statut, 404);
+    assert.equal(corps.erreur, "SALON_INTROUVABLE");
+  });
+});
+
+describe("Diffusion en temps réel playlist:modifiee (carte 4.10)", () => {
+  test("ajout : une émission vers la room du salon avec la playlist complète", async () => {
+    const { corps } = await poster(SALON_A, { url: VIDEO_1 });
+    assert.equal(emissions.length, 1);
+    const [e] = emissions;
+    assert.equal(e.room, `salon:${SALON_A}`);
+    assert.equal(e.evenement, "playlist:modifiee");
+    assert.equal(e.donnees.idSalle, SALON_A);
+    assert.deepEqual(e.donnees.playlist, corps.playlist);
+  });
+
+  test("suppression : une émission avec la playlist à jour", async () => {
+    const a = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    await poster(SALON_A, { url: VIDEO_2 });
+    emissions.length = 0;
+    await supprimer(SALON_A, a.id_element);
+    assert.equal(emissions.length, 1);
+    assert.deepEqual(emissions[0].donnees.playlist.map((v) => v.id_youtube), [VIDEO_2]);
+  });
+
+  test("seule la room du salon modifié reçoit l'événement", async () => {
+    await poster(SALON_B, { url: VIDEO_1 });
+    assert.deepEqual(emissions.map((e) => e.room), [`salon:${SALON_B}`]);
+  });
+
+  test("aucune émission quand l'ajout est refusé", async () => {
+    await poster(SALON_A, { url: "bonjour" });
+    await poster(SALON_A, { url: VIDEO_INCONNUE });
+    await poster(SALON_A, { url: VIDEO_1 }, participantDe(SALON_A));
+    await poster(SALON_A, { url: VIDEO_1 }, null);
+    assert.equal(emissions.length, 0);
+  });
+
+  test("aucune émission quand la suppression est refusée", async () => {
+    const a = (await poster(SALON_A, { url: VIDEO_1 })).corps.element;
+    emissions.length = 0;
+    await supprimer(SALON_A, a.id_element, participantDe(SALON_A));
+    await supprimer(SALON_A, 999999);
+    await supprimer(SALON_A, "abc");
+    assert.equal(emissions.length, 0);
+  });
+
+  test("le GET n'émet rien", async () => {
+    await lire(SALON_A);
+    assert.equal(emissions.length, 0);
+  });
+
+  test("si la diffusion échoue, l'ajout et la suppression réussissent quand même", async () => {
+    ioEnPanne = true;
+    const ajout = await poster(SALON_A, { url: VIDEO_1 });
+    assert.equal(ajout.statut, 201);
+    const suppr = await supprimer(SALON_A, ajout.corps.element.id_element);
+    assert.equal(suppr.statut, 200);
   });
 });
