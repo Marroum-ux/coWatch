@@ -82,7 +82,12 @@ const LecteurVideo = forwardRef(function LecteurVideo(
       const options = {
         width: "100%",
         height: "100%",
-        playerVars: { rel: 0, playsinline: 1 },
+        playerVars: {
+          rel: 0,
+          playsinline: 1,
+          controls: 0,   // 2.7 : pas de contrôles YouTube, on utilise nos boutons
+          disablekb: 1,  // 2.7 : pas de raccourcis clavier YouTube
+        },
         events: {
           onReady: () => {
             pret.current = true;
@@ -125,11 +130,15 @@ const LecteurVideo = forwardRef(function LecteurVideo(
     lire: () => appeler("playVideo"),
     pause: () => appeler("pauseVideo"),
     allerA: (secondes) => appeler("seekTo", secondes, true),
-    charger: (id, debut = 0) => {
+    // lire = false : la vidéo est préparée sans démarrer (salon en pause)
+    charger: (id, debut = 0, lire = true) => {
       setErreur("");
       setAVideo(true);
       try {
-        return appeler("loadVideoById", { videoId: id, startSeconds: debut });
+        return appeler(lire ? "loadVideoById" : "cueVideoById", {
+          videoId: id,
+          startSeconds: debut,
+        });
       } catch (err) {
         signalerErreur(2);
       }
@@ -141,6 +150,9 @@ const LecteurVideo = forwardRef(function LecteurVideo(
   return (
     <div className="relative w-full h-full">
       <div ref={conteneur} className="w-full h-full" />
+
+      {/* 2.7 : couche transparente qui bloque les clics directs sur la vidéo */}
+      <div className="absolute inset-0" />
 
       {!aVideo && !erreur && (
         <div className="absolute inset-0 flex items-center justify-center bg-black text-gray-500">

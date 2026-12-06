@@ -14,6 +14,7 @@ function EspaceSalon({ salonId, idParticipant }) {
   const [erreur, setErreur] = useState("");
   const [connecte, setConnecte] = useState(false);
   const [videoChargee, setVideoChargee] = useState(false);
+  const [estCreateur, setEstCreateur] = useState(false); // 2.7
   const lecteurRef = useRef(null);
   const videoActuelle = useRef(null); // identifiant YouTube déjà chargé
 
@@ -44,16 +45,17 @@ function EspaceSalon({ salonId, idParticipant }) {
       ]);
     }
 
-    // F02 : appliquer l'état de la vidéo reçu du serveur
+    // F02 (2.9) : appliquer l'état de la vidéo reçu du serveur
     function onVideoEtat(etat) {
       const lecteur = lecteurRef.current;
       if (!etat || !lecteur) return;
 
-      // Nouvelle vidéo : on la charge à la bonne position
+      // Nouvelle vidéo : on la charge à la bonne position,
+      // en lecture ou en pause selon l'état du salon
       if (etat.idYoutube !== videoActuelle.current) {
         videoActuelle.current = etat.idYoutube;
         setVideoChargee(true);
-        lecteur.charger(etat.idYoutube, etat.position);
+        lecteur.charger(etat.idYoutube, etat.position, etat.enLecture);
         return;
       }
 
@@ -74,8 +76,11 @@ function EspaceSalon({ salonId, idParticipant }) {
 
           if (resultat.ok) {
             setConnecte(true);
+            // 2.7 : le serveur indique si ce participant est le créateur
+            setEstCreateur(resultat.participant?.estCreateur === true);
           } else {
             setConnecte(false);
+            setEstCreateur(false);
             setErreur("Impossible de rejoindre le salon.");
           }
         }
@@ -147,7 +152,8 @@ function EspaceSalon({ salonId, idParticipant }) {
   // F02 (2.8) : envoyer une commande vidéo au serveur
   function envoyerCommande(action, position) {
     const lecteur = lecteurRef.current;
-    if (!lecteur || !connecte) return;
+    // 2.7 : seul le créateur peut envoyer une commande
+    if (!lecteur || !connecte || !estCreateur) return;
 
     // Le créateur voit l'effet tout de suite
     if (action === ACTIONS_VIDEO.LECTURE) lecteur.lire();
@@ -205,7 +211,8 @@ function EspaceSalon({ salonId, idParticipant }) {
 
             <ControlesVideo
               lecteurRef={lecteurRef}
-              actif={videoChargee && connecte}
+              actif={videoChargee && connecte && estCreateur}
+              estCreateur={estCreateur}
               onCommande={envoyerCommande}
             />
 

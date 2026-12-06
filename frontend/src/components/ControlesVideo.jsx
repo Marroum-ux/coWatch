@@ -10,7 +10,7 @@ function formaterTemps(secondes) {
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
-function ControlesVideo({ lecteurRef, actif, onCommande }) {
+function ControlesVideo({ lecteurRef, actif, estCreateur, onCommande }) {
   const [position, setPosition] = useState(0);
   const [duree, setDuree] = useState(0);
   const [glisse, setGlisse] = useState(false); // l'utilisateur déplace la barre
@@ -47,47 +47,56 @@ function ControlesVideo({ lecteurRef, actif, onCommande }) {
   }
 
   return (
-    <div className="mt-4 flex items-center gap-3">
-      <button
-        onClick={lire}
-        disabled={!actif}
-        className="bg-pink-500 hover:bg-pink-600 disabled:opacity-40 text-white font-bold py-2 px-4 rounded-lg"
-      >
-        ▶ Lecture
-      </button>
+    <div className="mt-4">
+      <div className="flex items-center gap-3">
+        <button
+          onClick={lire}
+          disabled={!actif}
+          className="bg-pink-500 hover:bg-pink-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold py-2 px-4 rounded-lg"
+        >
+          ▶ Lecture
+        </button>
 
-      <button
-        onClick={pause}
-        disabled={!actif}
-        className="bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-white font-bold py-2 px-4 rounded-lg"
-      >
-        ⏸ Pause
-      </button>
+        <button
+          onClick={pause}
+          disabled={!actif}
+          className="bg-gray-700 hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold py-2 px-4 rounded-lg"
+        >
+          ⏸ Pause
+        </button>
 
-      <span className="text-gray-400 text-sm w-16 text-right">
-        {formaterTemps(position)}
-      </span>
+        <span className="text-gray-400 text-sm w-16 text-right">
+          {formaterTemps(position)}
+        </span>
 
-      <input
-        type="range"
-        min="0"
-        max={duree || 0}
-        step="1"
-        value={Math.min(position, duree || 0)}
-        disabled={!actif || !duree}
-        onChange={(e) => {
-          setGlisse(true);
-          setPosition(Number(e.target.value));
-        }}
-        onMouseUp={terminerDeplacement}
-        onTouchEnd={terminerDeplacement}
-        onKeyUp={terminerDeplacement}
-        className="flex-1 accent-pink-500"
-      />
+        <input
+          type="range"
+          min="0"
+          max={duree || 0}
+          step="1"
+          value={Math.min(position, duree || 0)}
+          disabled={!actif || !duree}
+          onChange={(e) => {
+            setGlisse(true);
+            setPosition(Number(e.target.value));
+          }}
+          onMouseUp={terminerDeplacement}
+          onTouchEnd={terminerDeplacement}
+          onKeyUp={terminerDeplacement}
+          className="flex-1 accent-pink-500 disabled:cursor-not-allowed"
+        />
 
-      <span className="text-gray-400 text-sm w-16">
-        {formaterTemps(duree)}
-      </span>
+        <span className="text-gray-400 text-sm w-16">
+          {formaterTemps(duree)}
+        </span>
+      </div>
+
+      {/* 2.7 : message pour les invités */}
+      {!estCreateur && (
+        <p className="text-gray-500 text-sm mt-2">
+          Seul le créateur du salon peut contrôler la vidéo.
+        </p>
+      )}
     </div>
   );
 }
