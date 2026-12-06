@@ -2,6 +2,7 @@
 import pool from "../config/db.js";
 import { EVENEMENTS, ACTIONS_VIDEO, ERREURS, roomDuSalon } from "./evenements.js";
 import { estDansSalon, estCreateur } from "./io.js";
+import { ajouterHistorique } from "../services/historiqueService.js";
 
 // État de la vidéo de chaque salon, gardé en mémoire
 // salonId -> { idElement, idYoutube, titre, position, enLecture, misAJourLe }
@@ -73,10 +74,17 @@ export function enregistrer(io, socket) {
           misAJourLe: Date.now(),
         });
 
-        // TODO historique (Maram) : à ajouter quand historiqueService.js sera sur main
-
         io.to(room).emit(EVENEMENTS.VIDEO_ETAT, etatPourEnvoi(salonId)); // tout le salon
-        return cb({ ok: true });
+        cb({ ok: true });
+
+        // Historique (F05, Maram) : seulement au lancement d'une vidéo.
+        // Une erreur d'historique ne doit jamais bloquer la lecture.
+        try {
+          await ajouterHistorique(salonId, video.id_youtube);
+        } catch (error) {
+          console.error("Historique non enregistré :", error.message);
+        }
+        return;
       }
 
       // 3. Lecture, pause, déplacement
