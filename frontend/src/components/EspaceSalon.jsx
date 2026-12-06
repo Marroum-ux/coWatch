@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import socket from "../services/socket";
-import { EVENEMENTS } from "../services/evenements";
+import { EVENEMENTS, ACTIONS_VIDEO } from "../services/evenements";
 import Chat from "./Chat";
 import Participants from "./Participants";
 import LecteurVideo from "./LecteurVideo";
+import ControlesVideo from "./ControlesVideo";
 
 function EspaceSalon({ salonId, idParticipant }) {
   const [participants, setParticipants] = useState([]);
@@ -12,6 +13,7 @@ function EspaceSalon({ salonId, idParticipant }) {
   const [notifications, setNotifications] = useState([]);
   const [erreur, setErreur] = useState("");
   const [connecte, setConnecte] = useState(false);
+  const [videoChargee, setVideoChargee] = useState(false);
   const lecteurRef = useRef(null);
   const videoActuelle = useRef(null); // identifiant YouTube déjà chargé
 
@@ -50,6 +52,7 @@ function EspaceSalon({ salonId, idParticipant }) {
       // Nouvelle vidéo : on la charge à la bonne position
       if (etat.idYoutube !== videoActuelle.current) {
         videoActuelle.current = etat.idYoutube;
+        setVideoChargee(true);
         lecteur.charger(etat.idYoutube, etat.position);
         return;
       }
@@ -141,6 +144,28 @@ function EspaceSalon({ salonId, idParticipant }) {
     );
   }
 
+  // F02 (2.8) : envoyer une commande vidéo au serveur
+  function envoyerCommande(action, position) {
+    const lecteur = lecteurRef.current;
+    if (!lecteur || !connecte) return;
+
+    // Le créateur voit l'effet tout de suite
+    if (action === ACTIONS_VIDEO.LECTURE) lecteur.lire();
+    else if (action === ACTIONS_VIDEO.PAUSE) lecteur.pause();
+    else if (action === ACTIONS_VIDEO.DEPLACEMENT) lecteur.allerA(position);
+
+    // Puis le serveur prévient les autres participants
+    socket.emit(
+      EVENEMENTS.VIDEO_COMMANDE,
+      { action, position },
+      (resultat) => {
+        if (!resultat.ok) {
+          setErreur(`Commande vidéo refusée : ${resultat.erreur}`);
+        }
+      }
+    );
+  }
+
   return (
     <div className="w-full max-w-7xl mx-auto mt-8 p-4">
 
@@ -177,6 +202,12 @@ function EspaceSalon({ salonId, idParticipant }) {
                 onEtatChange={(etat) => console.log("État :", etat)}
               />
             </div>
+
+            <ControlesVideo
+              lecteurRef={lecteurRef}
+              actif={videoChargee && connecte}
+              onCommande={envoyerCommande}
+            />
 
           </section>
 

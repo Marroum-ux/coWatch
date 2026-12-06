@@ -135,6 +135,7 @@ const LecteurVideo = forwardRef(function LecteurVideo(
       }
     },
     position: () => appeler("getCurrentTime") ?? 0,
+    duree: () => appeler("getDuration") ?? 0,
   }));
 
   return (
