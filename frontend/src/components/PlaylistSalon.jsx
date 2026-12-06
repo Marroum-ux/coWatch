@@ -4,8 +4,9 @@ import { chargerPlaylist, ajouterVideo, supprimerVideo } from "../services/playl
 import socket from "../services/socket";
 import { EVENEMENTS } from "../services/evenements";
 
-function PlaylistSalon({ idSalle, idParticipant, estCreateur = false }) {
+function PlaylistSalon({ idSalle, idParticipant, estCreateur = false, onLancer, idElementEnCours }) {
   const [resultat, setResultat] = useState({ idSalle: null, videos: [], erreur: "" });
+  const [lecture, setLecture] = useState({ idSalle: null, idElement: null });
 
   useEffect(() => {
     if (!idSalle) return undefined;
@@ -27,13 +28,21 @@ function PlaylistSalon({ idSalle, idParticipant, estCreateur = false }) {
       }
     }
 
+    function onVideoEtat(etat) {
+      if (actif && etat && etat.idElement !== undefined) {
+        setLecture({ idSalle, idElement: etat.idElement });
+      }
+    }
+
     charger();
     socket.on(EVENEMENTS.PLAYLIST_MODIFIEE, onPlaylistModifiee);
+    socket.on(EVENEMENTS.VIDEO_ETAT, onVideoEtat);
     socket.on("connect", charger);
 
     return () => {
       actif = false;
       socket.off(EVENEMENTS.PLAYLIST_MODIFIEE, onPlaylistModifiee);
+      socket.off(EVENEMENTS.VIDEO_ETAT, onVideoEtat);
       socket.off("connect", charger);
     };
   }, [idSalle]);
@@ -58,6 +67,14 @@ function PlaylistSalon({ idSalle, idParticipant, estCreateur = false }) {
       estCreateur={estCreateur}
       onAjouter={onAjouter}
       onSupprimer={onSupprimer}
+      onLancer={onLancer}
+      idElementEnCours={
+        idElementEnCours !== undefined
+          ? idElementEnCours
+          : lecture.idSalle === idSalle
+            ? lecture.idElement
+            : null
+      }
     />
   );
 }
