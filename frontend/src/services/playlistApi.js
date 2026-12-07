@@ -1,6 +1,7 @@
 import axios from "axios";
+import { URL_API } from "./config";
 
-const API = "http://localhost:3000/api";
+const API = URL_API;
 
 function messageErreur(error, messageParDefaut) {
   const message = error.response?.data?.message || messageParDefaut;

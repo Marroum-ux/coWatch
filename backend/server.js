@@ -17,7 +17,22 @@ import { initIO } from "./socket/io.js";
 const app = express();
 const server = createServer(app);
 
-app.use(cors({ origin: "http://localhost:5173" }));
+const ORIGINES_AUTORISEES =
+  /^http:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+):5173$/;
+
+const ORIGINES_EN_PLUS = (process.env.ORIGINES_EN_PLUS || "")
+  .split(",")
+  .map((origine) => origine.trim())
+  .filter(Boolean);
+
+function verifierOrigine(origine, callback) {
+  callback(
+    null,
+    !origine || ORIGINES_AUTORISEES.test(origine) || ORIGINES_EN_PLUS.includes(origine)
+  );
+}
+
+app.use(cors({ origin: verifierOrigine }));
 app.use(express.json());
 app.use("/api/health", healthRoutes);
 
@@ -27,7 +42,7 @@ app.use("/api/salons", playlistRoutes);
 app.use("/api/salons", historiqueRoutes);
 
 const io = new Server(server, {
-  cors: { origin: "http://localhost:5173" },
+  cors: { origin: verifierOrigine },
 });
 initIO(io);
 
