@@ -15,7 +15,7 @@ function Participants({ participants }) {
 
       {participants.map((participant) => (
         <div
-          key={participant.idParticipant}
+          key={participant.idPublic}
           className="flex items-center gap-2 mb-3"
         >
           <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" />

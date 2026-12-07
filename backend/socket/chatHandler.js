@@ -7,6 +7,7 @@ import {
 } from './evenements.js';
 
 import { estDansSalon } from './io.js';
+import { idPublic } from './participantPublic.js';
 
 export function enregistrer(io, socket) {
   socket.on(
@@ -47,7 +48,7 @@ export function enregistrer(io, socket) {
         EVENEMENTS.CHAT_MESSAGE,
         {
           salonId,
-          idParticipant: participant.idParticipant,
+          idPublic: idPublic(participant.idParticipant),
           pseudonyme: participant.pseudonyme,
           message: message.trim(),
           date: new Date().toISOString(),

@@ -9,6 +9,7 @@ import {
   trouverSalon,
   trouverParticipantDansSalon,
 } from '../services/salonService.js';
+import { versPublic } from './participantPublic.js';
 
 function envoyerListeParticipants(io, salonId) {
   const room = roomDuSalon(salonId);
@@ -30,7 +31,7 @@ function envoyerListeParticipants(io, salonId) {
 
   io.to(room).emit(
     EVENEMENTS.SALON_PARTICIPANTS,
-    [...participants.values()]
+    [...participants.values()].map(versPublic)
   );
 }
 
@@ -102,7 +103,7 @@ export function enregistrer(io, socket) {
           ) {
             io.to(roomDuSalon(ancienSalon)).emit(
               EVENEMENTS.PARTICIPANT_DECONNECTE,
-              ancienParticipant
+              versPublic(ancienParticipant)
             );
           }
 
@@ -137,7 +138,7 @@ export function enregistrer(io, socket) {
         if (!dejaPresent) {
           socket.to(roomDuSalon(salonId)).emit(
             EVENEMENTS.PARTICIPANT_CONNECTE,
-            socket.data.participant
+            versPublic(socket.data.participant)
           );
         }
 
@@ -173,7 +174,7 @@ export function enregistrer(io, socket) {
     ) {
       io.to(roomDuSalon(salonId)).emit(
         EVENEMENTS.PARTICIPANT_DECONNECTE,
-        participant
+        versPublic(participant)
       );
     }
 
