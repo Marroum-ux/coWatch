@@ -42,6 +42,7 @@ const LecteurVideo = forwardRef(function LecteurVideo(
   const conteneur = useRef(null);
   const lecteur = useRef(null);
   const pret = useRef(false);
+  const enAttente = useRef(null); // 2.11 : vidéo reçue avant que le lecteur soit prêt
   const [aVideo, setAVideo] = useState(Boolean(videoId));
   const [erreur, setErreur] = useState("");
 
@@ -54,6 +55,18 @@ const LecteurVideo = forwardRef(function LecteurVideo(
     const message = messageErreur(code);
     setErreur(message);
     if (rappels.current.onErreur) rappels.current.onErreur(code, message);
+  }
+
+  // Lance le chargement d'une vidéo dans le lecteur YouTube
+  function lancerChargement(id, debut, lire) {
+    try {
+      lecteur.current[lire ? "loadVideoById" : "cueVideoById"]({
+        videoId: id,
+        startSeconds: debut,
+      });
+    } catch (err) {
+      signalerErreur(2);
+    }
   }
 
   // YouTube rejette parfois un identifiant invalide en dehors de onError
@@ -91,6 +104,14 @@ const LecteurVideo = forwardRef(function LecteurVideo(
         events: {
           onReady: () => {
             pret.current = true;
+
+            // 2.11 : charger la vidéo reçue pendant que le lecteur démarrait
+            if (enAttente.current) {
+              const { id, debut, lire } = enAttente.current;
+              enAttente.current = null;
+              lancerChargement(id, debut, lire);
+            }
+
             if (rappels.current.onPret) rappels.current.onPret();
           },
           onStateChange: (e) => {
@@ -113,6 +134,7 @@ const LecteurVideo = forwardRef(function LecteurVideo(
     return () => {
       annule = true;
       pret.current = false;
+      enAttente.current = null;
       if (lecteur.current) lecteur.current.destroy();
       lecteur.current = null;
       if (conteneur.current) conteneur.current.innerHTML = "";
@@ -134,14 +156,14 @@ const LecteurVideo = forwardRef(function LecteurVideo(
     charger: (id, debut = 0, lire = true) => {
       setErreur("");
       setAVideo(true);
-      try {
-        return appeler(lire ? "loadVideoById" : "cueVideoById", {
-          videoId: id,
-          startSeconds: debut,
-        });
-      } catch (err) {
-        signalerErreur(2);
+
+      // 2.11 : lecteur pas encore prêt → on garde la vidéo en attente
+      if (!pret.current || !lecteur.current) {
+        enAttente.current = { id, debut, lire };
+        return;
       }
+
+      lancerChargement(id, debut, lire);
     },
     position: () => appeler("getCurrentTime") ?? 0,
     duree: () => appeler("getDuration") ?? 0,

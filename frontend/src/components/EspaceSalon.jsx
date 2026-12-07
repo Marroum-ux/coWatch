@@ -10,6 +10,8 @@ import ControlesVideo from "./ControlesVideo";
 const SEUIL_ECART = 1.5;
 // 2.10 : fréquence de vérification chez les invités (en millisecondes)
 const INTERVALLE_SYNCHRO = 2000;
+// 2.11 : états YouTube où la vidéo ne joue pas (-1 non démarrée, 2 pause, 5 prête)
+const ETATS_ARRETES = [-1, 2, 5];
 
 function EspaceSalon({ salonId, idParticipant }) {
   const [participants, setParticipants] = useState([]);
@@ -20,9 +22,11 @@ function EspaceSalon({ salonId, idParticipant }) {
   const [connecte, setConnecte] = useState(false);
   const [videoChargee, setVideoChargee] = useState(false);
   const [estCreateur, setEstCreateur] = useState(false); // 2.7
+  const [lectureBloquee, setLectureBloquee] = useState(false); // 2.11
   const lecteurRef = useRef(null);
   const videoActuelle = useRef(null); // identifiant YouTube déjà chargé
   const dernierEtat = useRef(null);   // 2.10 : dernier état reçu + heure de réception
+  const etatLecteur = useRef(-1);     // 2.11 : dernier état du lecteur YouTube
 
   // 2.10 : position où la vidéo devrait être maintenant
   function positionAttendue() {
@@ -60,7 +64,7 @@ function EspaceSalon({ salonId, idParticipant }) {
       ]);
     }
 
-    // F02 (2.9 + 2.10) : appliquer l'état de la vidéo reçu du serveur
+    // F02 (2.9 + 2.10 + 2.11) : appliquer l'état de la vidéo reçu du serveur
     function onVideoEtat(etat) {
       const lecteur = lecteurRef.current;
       if (!etat || !lecteur) return;
@@ -82,7 +86,10 @@ function EspaceSalon({ salonId, idParticipant }) {
       if (ecart > SEUIL_ECART) lecteur.allerA(etat.position);
 
       if (etat.enLecture) lecteur.lire();
-      else lecteur.pause();
+      else {
+        lecteur.pause();
+        setLectureBloquee(false);
+      }
     }
 
     function rejoindreRoom() {
@@ -150,19 +157,27 @@ function EspaceSalon({ salonId, idParticipant }) {
     };
   }, [salonId, idParticipant]);
 
-  // 2.10 : chez les invités, vérifier régulièrement l'écart et recaler si besoin
+  // 2.10 + 2.11 : chez les invités, vérifier régulièrement la vidéo
   useEffect(() => {
     if (estCreateur) return; // le créateur est la référence
 
     const minuteur = setInterval(() => {
       const lecteur = lecteurRef.current;
       const e = dernierEtat.current;
-      if (!lecteur || !e || !e.enLecture) return;
+      if (!lecteur || !e) return;
       if (!lecteur.duree()) return; // vidéo pas encore chargée
 
+      if (!e.enLecture) {
+        setLectureBloquee(false);
+        return;
+      }
+
+      // 2.11 : le salon joue, mais pas ce lecteur → lecture bloquée par le navigateur
+      setLectureBloquee(ETATS_ARRETES.includes(etatLecteur.current));
+
+      // 2.10 : recaler si l'écart est trop grand
       const attendue = positionAttendue();
       const ecart = Math.abs(lecteur.position() - attendue);
-
       if (ecart > SEUIL_ECART) {
         console.log(`Synchro : écart de ${ecart.toFixed(1)} s, recalage à ${attendue.toFixed(1)} s`);
         lecteur.allerA(attendue);
@@ -171,6 +186,33 @@ function EspaceSalon({ salonId, idParticipant }) {
 
     return () => clearInterval(minuteur);
   }, [estCreateur]);
+
+  // TEST (en attendant le bouton Lancer de la playlist) :
+  // dans la console du créateur, taper chargerVideo(1)
+  useEffect(() => {
+    if (!estCreateur) return;
+
+    window.chargerVideo = (idElement) =>
+      socket.emit(
+        EVENEMENTS.VIDEO_COMMANDE,
+        { action: ACTIONS_VIDEO.CHARGER, idElement },
+        console.log
+      );
+
+    return () => {
+      delete window.chargerVideo;
+    };
+  }, [estCreateur]);
+
+  // 2.11 : le clic de l'invité autorise le navigateur à lancer la vidéo
+  function rejoindreLecture() {
+    const lecteur = lecteurRef.current;
+    if (!lecteur) return;
+    const attendue = positionAttendue();
+    if (attendue !== null) lecteur.allerA(attendue);
+    lecteur.lire();
+    setLectureBloquee(false);
+  }
 
   function envoyerMessage() {
     if (!message.trim() || !connecte || !socket.connected) {
@@ -243,12 +285,26 @@ function EspaceSalon({ salonId, idParticipant }) {
               Vidéo
             </h2>
 
-            <div className="aspect-video bg-black rounded-lg overflow-hidden">
+            <div className="relative aspect-video bg-black rounded-lg overflow-hidden">
               <LecteurVideo
                 ref={lecteurRef}
                 onPret={() => console.log("Lecteur prêt")}
-                onEtatChange={(etat) => console.log("État :", etat)}
+                onEtatChange={(etat) => {
+                  etatLecteur.current = etat;
+                  if (etat === 1) setLectureBloquee(false);
+                  console.log("État :", etat);
+                }}
               />
+
+              {/* 2.11 : bouton si le navigateur a bloqué la lecture automatique */}
+              {lectureBloquee && !estCreateur && (
+                <button
+                  onClick={rejoindreLecture}
+                  className="absolute inset-0 z-10 flex items-center justify-center bg-black/60 text-white text-xl font-bold"
+                >
+                  ▶ Rejoindre la lecture
+                </button>
+              )}
             </div>
 
             <ControlesVideo

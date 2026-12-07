@@ -1,4 +1,3 @@
-
 import {
   EVENEMENTS,
   ERREURS,
@@ -9,6 +8,9 @@ import {
   trouverSalon,
   trouverParticipantDansSalon,
 } from '../services/salonService.js';
+
+// F02 (2.11) : état de la vidéo pour un participant qui arrive
+import { etatPourEnvoi } from './videoHandler.js';
 
 function envoyerListeParticipants(io, salonId) {
   const room = roomDuSalon(salonId);
@@ -132,6 +134,12 @@ export function enregistrer(io, socket) {
           ok: true,
           participant: socket.data.participant,
         });
+
+        // F02 (2.11) : envoyer la vidéo en cours à celui qui arrive
+        const etatVideo = etatPourEnvoi(salonId);
+        if (etatVideo) {
+          socket.emit(EVENEMENTS.VIDEO_ETAT, etatVideo);
+        }
 
         // Notification d'arrivée
         if (!dejaPresent) {
