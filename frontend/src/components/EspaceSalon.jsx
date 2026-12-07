@@ -6,6 +6,11 @@ import Participants from "./Participants";
 import LecteurVideo from "./LecteurVideo";
 import ControlesVideo from "./ControlesVideo";
 
+// 2.10 : écart toléré (en secondes) avant de recaler la vidéo
+const SEUIL_ECART = 1.5;
+// 2.10 : fréquence de vérification chez les invités (en millisecondes)
+const INTERVALLE_SYNCHRO = 2000;
+
 function EspaceSalon({ salonId, idParticipant }) {
   const [participants, setParticipants] = useState([]);
   const [messages, setMessages] = useState([]);
@@ -17,6 +22,16 @@ function EspaceSalon({ salonId, idParticipant }) {
   const [estCreateur, setEstCreateur] = useState(false); // 2.7
   const lecteurRef = useRef(null);
   const videoActuelle = useRef(null); // identifiant YouTube déjà chargé
+  const dernierEtat = useRef(null);   // 2.10 : dernier état reçu + heure de réception
+
+  // 2.10 : position où la vidéo devrait être maintenant
+  function positionAttendue() {
+    const e = dernierEtat.current;
+    if (!e) return null;
+    return e.enLecture
+      ? e.position + (Date.now() - e.recuLe) / 1000
+      : e.position;
+  }
 
   useEffect(() => {
     let actif = true;
@@ -45,10 +60,13 @@ function EspaceSalon({ salonId, idParticipant }) {
       ]);
     }
 
-    // F02 (2.9) : appliquer l'état de la vidéo reçu du serveur
+    // F02 (2.9 + 2.10) : appliquer l'état de la vidéo reçu du serveur
     function onVideoEtat(etat) {
       const lecteur = lecteurRef.current;
       if (!etat || !lecteur) return;
+
+      // Mémoriser l'état et l'heure de réception
+      dernierEtat.current = { ...etat, recuLe: Date.now() };
 
       // Nouvelle vidéo : on la charge à la bonne position,
       // en lecture ou en pause selon l'état du salon
@@ -59,8 +77,10 @@ function EspaceSalon({ salonId, idParticipant }) {
         return;
       }
 
-      // Même vidéo : on suit la position et la lecture/pause
-      lecteur.allerA(etat.position);
+      // Même vidéo : on recale seulement si l'écart est trop grand
+      const ecart = Math.abs(lecteur.position() - etat.position);
+      if (ecart > SEUIL_ECART) lecteur.allerA(etat.position);
+
       if (etat.enLecture) lecteur.lire();
       else lecteur.pause();
     }
@@ -129,6 +149,28 @@ function EspaceSalon({ salonId, idParticipant }) {
       socket.disconnect();
     };
   }, [salonId, idParticipant]);
+
+  // 2.10 : chez les invités, vérifier régulièrement l'écart et recaler si besoin
+  useEffect(() => {
+    if (estCreateur) return; // le créateur est la référence
+
+    const minuteur = setInterval(() => {
+      const lecteur = lecteurRef.current;
+      const e = dernierEtat.current;
+      if (!lecteur || !e || !e.enLecture) return;
+      if (!lecteur.duree()) return; // vidéo pas encore chargée
+
+      const attendue = positionAttendue();
+      const ecart = Math.abs(lecteur.position() - attendue);
+
+      if (ecart > SEUIL_ECART) {
+        console.log(`Synchro : écart de ${ecart.toFixed(1)} s, recalage à ${attendue.toFixed(1)} s`);
+        lecteur.allerA(attendue);
+      }
+    }, INTERVALLE_SYNCHRO);
+
+    return () => clearInterval(minuteur);
+  }, [estCreateur]);
 
   function envoyerMessage() {
     if (!message.trim() || !connecte || !socket.connected) {
