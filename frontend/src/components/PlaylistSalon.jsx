@@ -4,7 +4,7 @@ import { chargerPlaylist, ajouterVideo, supprimerVideo } from "../services/playl
 import socket from "../services/socket";
 import { EVENEMENTS } from "../services/evenements";
 
-function PlaylistSalon({ idSalle, idParticipant, estCreateur = false, onLancer, idElementEnCours }) {
+function PlaylistSalon({ idSalle, idParticipant, estCreateur = false, onLancer, idElementEnCours, className }) {
   const [resultat, setResultat] = useState({ idSalle: null, videos: [], erreur: "" });
   const [lecture, setLecture] = useState({ idSalle: null, idElement: null });
 
@@ -68,6 +68,7 @@ function PlaylistSalon({ idSalle, idParticipant, estCreateur = false, onLancer, 
       onAjouter={onAjouter}
       onSupprimer={onSupprimer}
       onLancer={onLancer}
+      className={className}
       idElementEnCours={
         idElementEnCours !== undefined
           ? idElementEnCours

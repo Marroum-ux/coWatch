@@ -11,6 +11,7 @@ function Playlist({
   onSupprimer,
   onLancer,
   idElementEnCours = null,
+  className = "mt-8 w-full max-w-md",
 }) {
   const [enCours, setEnCours] = useState(null);
   const [erreurAction, setErreurAction] = useState("");
@@ -35,8 +36,8 @@ function Playlist({
   const videosTriees = [...videos].sort((a, b) => a.position - b.position);
 
   return (
-    <section className="mt-8 w-full max-w-md" aria-labelledby="titre-playlist">
-      <h2 id="titre-playlist" className="text-2xl font-bold mb-4">
+    <section className={className} aria-labelledby="titre-playlist">
+      <h2 id="titre-playlist" className="text-xl font-bold text-pink-400 mb-4">
         Playlist ({videosTriees.length})
       </h2>
 

@@ -5,6 +5,8 @@ import Chat from "./Chat";
 import Participants from "./Participants";
 import LecteurVideo from "./LecteurVideo";
 import ControlesVideo from "./ControlesVideo";
+import PlaylistSalon from "./PlaylistSalon";
+import HistoriqueSalon from "./HistoriqueSalon";
 
 // 2.10 : écart toléré (en secondes) avant de recaler la vidéo
 const SEUIL_ECART = 1.5;
@@ -187,22 +189,24 @@ function EspaceSalon({ salonId, idParticipant }) {
     return () => clearInterval(minuteur);
   }, [estCreateur]);
 
-  // TEST (en attendant le bouton Lancer de la playlist) :
-  // dans la console du créateur, taper chargerVideo(1)
-  useEffect(() => {
-    if (!estCreateur) return;
-
-    window.chargerVideo = (idElement) =>
+  // F04 : bouton « Lancer » de la playlist -> charger la vidéo pour tout le salon
+  function lancerVideo(idElement) {
+    return new Promise((resolve, reject) => {
+      const delai = setTimeout(
+        () => reject(new Error("Le serveur ne répond pas.")),
+        5000
+      );
       socket.emit(
         EVENEMENTS.VIDEO_COMMANDE,
         { action: ACTIONS_VIDEO.CHARGER, idElement },
-        console.log
+        (resultat) => {
+          clearTimeout(delai);
+          if (resultat?.ok) resolve();
+          else reject(new Error("Impossible de lancer la vidéo."));
+        }
       );
-
-    return () => {
-      delete window.chargerVideo;
-    };
-  }, [estCreateur]);
+    });
+  }
 
   // 2.11 : le clic de l'invité autorise le navigateur à lancer la vidéo
   function rejoindreLecture() {
@@ -318,19 +322,18 @@ function EspaceSalon({ salonId, idParticipant }) {
 
           {/* F04 : Zone playlist */}
           <section className="bg-gray-900 rounded-xl p-4 border border-gray-800">
+            <PlaylistSalon
+              className="w-full"
+              idSalle={salonId}
+              idParticipant={idParticipant}
+              estCreateur={estCreateur}
+              onLancer={lancerVideo}
+            />
+          </section>
 
-            <h2 className="text-xl font-bold text-pink-400 mb-4">
-              Playlist
-            </h2>
-
-            <div className="min-h-40 flex items-center justify-center">
-              <p className="text-gray-500">
-                Playlist du salon
-              </p>
-
-              {/* Intégrer le composant Playlist F04 ici */}
-            </div>
-
+          {/* F05 : Zone historique */}
+          <section className="bg-gray-900 rounded-xl p-4 border border-gray-800">
+            <HistoriqueSalon className="w-full" idSalle={salonId} />
           </section>
 
         </div>
