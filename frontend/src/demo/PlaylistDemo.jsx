@@ -4,6 +4,7 @@ import Playlist from "../components/Playlist";
 import PlaylistSalon from "../components/PlaylistSalon";
 import socket from "../services/socket";
 import { EVENEMENTS, ACTIONS_VIDEO } from "../services/evenements";
+import { URL_API } from "../services/config";
 
 const videosExemple = [
   { id_element: 3, id_youtube: "kJQP7kiw5Fk", titre: "Luis Fonsi - Despacito ft. Daddy Yankee", position: 3 },
@@ -37,7 +38,7 @@ function Bouton({ actif, onClick, children }) {
   );
 }
 
-const API = "http://localhost:3000/api";
+const API = URL_API;
 
 function rejoindreRoom(salonId, idParticipant, surReponse) {
   const envoyer = () =>

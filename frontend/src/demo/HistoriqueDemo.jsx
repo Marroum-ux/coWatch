@@ -4,6 +4,7 @@ import Historique from "../components/Historique";
 import HistoriqueSalon from "../components/HistoriqueSalon";
 import socket from "../services/socket";
 import { EVENEMENTS } from "../services/evenements";
+import { URL_API } from "../services/config";
 
 const ilYa = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
 
@@ -48,7 +49,7 @@ function DemoServeurReel() {
   async function creerSalon() {
     setMessage("");
     try {
-      const { salon } = (await axios.post("http://localhost:3000/api/salons", { pseudonyme: "Démo historique" })).data;
+      const { salon } = (await axios.post(`${URL_API}/salons`, { pseudonyme: "Démo historique" })).data;
       setSaisie(salon.idSalle);
       setIdSalle(salon.idSalle);
       setEnDirect(false);

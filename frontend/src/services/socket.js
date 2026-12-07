@@ -1,7 +1,8 @@
 
 import { io } from "socket.io-client";
+import { URL_SERVEUR } from "./config";
 
-const socket = io("http://localhost:3000", {
+const socket = io(URL_SERVEUR, {
   autoConnect: false,
 });
 

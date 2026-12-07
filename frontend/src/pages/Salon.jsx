@@ -20,9 +20,8 @@ function Salon() {
     try {
       await navigator.clipboard.writeText(lien)
       alert("Lien copié")
-    } catch (error) {
-      console.error(error)
-      alert("Impossible de copier le lien.")
+    } catch {
+      window.prompt("Copie ce lien d'invitation :", lien)
     }
   }
 

@@ -5,6 +5,7 @@ import './App.css'
 import { Routes, Route, useNavigate } from 'react-router-dom'
 import RejoindreSalon from './pages/RejoindreSalon'
 import Salon from './pages/Salon'
+import { URL_API } from './services/config'
 
 function App() {
   const [message, setMessage] = useState("Connexion au serveur...")
@@ -15,7 +16,7 @@ function App() {
 
   useEffect(() => {
     axios
-      .get("http://localhost:3000/api/health")
+      .get(`${URL_API}/health`)
       .then((response) => {
         setMessage(response.data.message)
       })
@@ -35,7 +36,7 @@ function App() {
 
     try {
       const response = await axios.post(
-        "http://localhost:3000/api/salons",
+        `${URL_API}/salons`,
         { pseudonyme: pseudonyme.trim() }
       )
 

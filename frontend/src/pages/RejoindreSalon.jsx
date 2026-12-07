@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import axios from 'axios'
+import { URL_API } from "../services/config";
 
 function RejoindreSalon() {
   const [pseudonyme, setPseudonyme] = useState("")
@@ -16,7 +17,7 @@ function RejoindreSalon() {
     async function verifierSalon() {
       try {
         await axios.get(
-          `http://localhost:3000/api/salons/code/${codeInvitation}`
+          `${URL_API}/salons/code/${codeInvitation}`
         )
 
         setSalonExiste(true)
@@ -46,7 +47,7 @@ function RejoindreSalon() {
 
     try {
       const response = await axios.post(
-        `http://localhost:3000/api/salons/code/${codeInvitation}/rejoindre`,
+        `${URL_API}/salons/code/${codeInvitation}/rejoindre`,
         { pseudonyme: pseudonyme.trim() }
       )
 
