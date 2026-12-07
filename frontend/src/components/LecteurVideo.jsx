@@ -64,7 +64,7 @@ const LecteurVideo = forwardRef(function LecteurVideo(
         videoId: id,
         startSeconds: debut,
       });
-    } catch (err) {
+    } catch {
       signalerErreur(2);
     }
   }
@@ -86,11 +86,12 @@ const LecteurVideo = forwardRef(function LecteurVideo(
   // Création du lecteur (une seule fois)
   useEffect(() => {
     let annule = false;
+    const element = conteneur.current;
 
     chargerApiYouTube().then((YT) => {
       if (annule) return;
       const cible = document.createElement("div");
-      conteneur.current.appendChild(cible);
+      element.appendChild(cible);
 
       const options = {
         width: "100%",
@@ -126,7 +127,7 @@ const LecteurVideo = forwardRef(function LecteurVideo(
 
       try {
         lecteur.current = new YT.Player(cible, options);
-      } catch (err) {
+      } catch {
         signalerErreur(2);
       }
     });
@@ -137,8 +138,10 @@ const LecteurVideo = forwardRef(function LecteurVideo(
       enAttente.current = null;
       if (lecteur.current) lecteur.current.destroy();
       lecteur.current = null;
-      if (conteneur.current) conteneur.current.innerHTML = "";
+      if (element) element.innerHTML = "";
     };
+    // Le lecteur YouTube ne doit être créé qu'une seule fois : pas de dépendances
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Appelle une fonction du lecteur seulement s'il est prêt
