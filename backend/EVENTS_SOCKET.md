@@ -1,4 +1,3 @@
-
 # Événements Socket.IO – coWatch
 
 Ce document présente les événements Socket.IO permettant
@@ -66,20 +65,66 @@ Les noms des événements sont centralisés dans :
 Un seul gestionnaire écoute cet événement :
 `backend/socket/salonHandler.js`.
 
+Après la réponse `ok: true`, si une vidéo est en cours dans
+le salon, le serveur envoie aussi `video:etat` au participant
+qui arrive (F02, carte 2.11), pour qu'il démarre à la bonne position.
+
 ## 2. Contrôler la vidéo (F02)
 
 - **Événement :** `video:commande`
 - **Sens :** client → serveur
 - **Rôle :** transmettre une action sur la vidéo.
-- **Données prévues :** type d'action et position.
-- **Autorisation :** créateur du salon uniquement.
+- **Autorisation :** créateur du salon uniquement
+  (vérifié avec `estCreateur(socket)` de `socket/io.js`).
 
-Actions prévues :
+### Actions
 
-- `charger`
-- `lecture`
-- `pause`
-- `deplacement`
+Les actions sont centralisées dans `ACTIONS_VIDEO` (`evenements.js`).
+
+| Action | Rôle | Données envoyées |
+|---|---|---|
+| `charger` | lancer une vidéo de la playlist | `{ action, idElement }` |
+| `lecture` | reprendre la lecture | `{ action, position }` |
+| `pause` | mettre en pause | `{ action, position }` |
+| `deplacement` | changer de position | `{ action, position }` |
+
+- `idElement` : identifiant de la vidéo dans la playlist
+  (`element_playlist.id_element`).
+- `position` : position en secondes (nombre ≥ 0).
+
+### Exemples
+
+```js
+{ action: "charger", idElement: 1 }
+{ action: "pause", position: 125.4 }
+```
+
+### Accusé de réception
+
+```js
+{ ok: true }
+```
+
+En cas d'erreur :
+
+```js
+{ ok: false, erreur }
+```
+
+Erreurs possibles :
+
+- `PAS_DANS_SALON` : le socket n'a pas fait `salon:rejoindre`.
+- `NON_CREATEUR` : l'émetteur n'est pas le créateur du salon.
+- `COMMANDE_INVALIDE` : action inconnue, `idElement` ou `position`
+  incorrect, ou aucune vidéo chargée.
+- `VIDEO_INTROUVABLE` : la vidéo n'est pas dans la playlist du salon.
+- `ERREUR_SERVEUR` : erreur interne.
+
+### Historique (F05)
+
+À l'action `charger` uniquement, le serveur appelle
+`ajouterHistorique(salonId, idYoutube)`.
+Une erreur d'historique ne bloque jamais la lecture.
 
 ## 3. Synchroniser la vidéo (F02)
 
@@ -87,7 +132,42 @@ Actions prévues :
 - **Sens :** serveur → clients du salon
 - **Rôle :** transmettre l'état de lecture de la vidéo
   afin que les participants restent synchronisés.
-- **Données prévues :** état de lecture et position actuelle.
+
+### Données reçues
+
+```js
+{
+  idElement,
+  idYoutube,
+  titre,
+  position,
+  enLecture
+}
+```
+
+- `position` : position en secondes, calculée par le serveur
+  au moment de l'envoi :
+  `position + (maintenant − dernière mise à jour)` si la vidéo joue.
+- `enLecture` : `true` en lecture, `false` en pause.
+
+### Destinataires
+
+- `charger` : tout le salon, créateur compris.
+- `lecture`, `pause`, `deplacement` : les autres participants
+  (le créateur applique l'action directement chez lui).
+- Arrivée d'un participant : seulement celui qui arrive.
+
+### Côté client
+
+- Nouvelle vidéo : chargement à la position reçue,
+  en lecture ou en pause selon `enLecture`.
+- Même vidéo : recalage seulement si l'écart dépasse 1,5 s.
+- Toutes les 2 s, chez les invités : recalage automatique
+  si l'écart avec la position attendue dépasse 1,5 s.
+- Si le navigateur bloque la lecture automatique, un bouton
+  « Rejoindre la lecture » est affiché.
+
+L'état est gardé en mémoire par le serveur (pas en base de données).
 
 ## 4. Envoyer un message (F03)
 
@@ -221,20 +301,25 @@ n'est plus connecté au salon.
 - **Rôle prévu :** informer les participants de l'ajout
   d'une vidéo à l'historique du salon.
 
-## Organisation du code F03
+## Organisation du code F02
 
 ### Backend
 
-- `socket/salonHandler.js` : validation, gestion des rooms,
-  liste des participants et notifications.
-- `socket/chatHandler.js` : validation et diffusion des messages.
+- `socket/videoHandler.js` : réception de `video:commande`,
+  vérifications, état de la vidéo de chaque salon (en mémoire),
+  diffusion de `video:etat` et appel de l'historique.
+- `socket/salonHandler.js` : envoi de `video:etat`
+  au participant qui arrive.
 
 ### Frontend
 
-- `components/Chat.jsx` : interface de messagerie.
-- `components/Participants.jsx` : liste des participants.
-- `components/EspaceSalon.jsx` : gestion de la connexion
-  Socket.IO, des événements et des états React.
+- `components/LecteurVideo.jsx` : lecteur YouTube (API IFrame),
+  gestion des erreurs, fonctions `lire`, `pause`, `allerA`,
+  `charger`, `position`, `duree`.
+- `components/ControlesVideo.jsx` : boutons Lecture et Pause,
+  barre de progression (désactivés pour les non-créateurs).
+- `components/EspaceSalon.jsx` : envoi des commandes,
+  réception de `video:etat` et synchronisation.
 
 ## Règles d'intégration
 
@@ -249,6 +334,8 @@ n'est plus connecté au salon.
 ## État d'avancement
 
 - F01 : implémentée et testée.
+- F02 : implémentée et testée (Chrome, Chrome navigation privée, Edge).
+  Reste : lancement depuis le bouton « Lancer » de la playlist (F04).
 - F03 : implémentée, intégrée avec F01 et testée.
-- F02, F04 et F05 : contrats à compléter ou à confirmer
+- F04 et F05 : contrats à compléter ou à confirmer
   par les membres responsables.
