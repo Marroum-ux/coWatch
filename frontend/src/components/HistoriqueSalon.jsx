@@ -4,7 +4,7 @@ import { chargerHistorique } from "../services/historiqueApi";
 import socket from "../services/socket";
 import { EVENEMENTS } from "../services/evenements";
 
-function HistoriqueSalon({ idSalle }) {
+function HistoriqueSalon({ idSalle, className }) {
   const [resultat, setResultat] = useState({ idSalle: null, entrees: [], erreur: "" });
 
   useEffect(() => {
@@ -49,6 +49,7 @@ function HistoriqueSalon({ idSalle }) {
       entrees={chargement ? [] : resultat.entrees}
       chargement={chargement}
       erreur={chargement ? "" : resultat.erreur}
+      className={className}
     />
   );
 }

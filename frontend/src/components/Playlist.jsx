@@ -9,37 +9,43 @@ function Playlist({
   estCreateur = false,
   onAjouter,
   onSupprimer,
+  onLancer,
+  idElementEnCours = null,
+  className = "mt-8 w-full max-w-md",
 }) {
-  const [enSuppression, setEnSuppression] = useState(null);
-  const [erreurSuppression, setErreurSuppression] = useState("");
+  const [enCours, setEnCours] = useState(null);
+  const [erreurAction, setErreurAction] = useState("");
   const peutSupprimer = estCreateur && Boolean(onSupprimer);
+  const peutLancer = estCreateur && Boolean(onLancer);
 
-  async function supprimer(video) {
-    if (enSuppression !== null) return;
-    setErreurSuppression("");
-    setEnSuppression(video.id_element);
+  async function executer(action, video, messageParDefaut) {
+    if (enCours !== null) return;
+    setErreurAction("");
+    setEnCours({ action, id: video.id_element });
     try {
-      await onSupprimer(video.id_element);
+      await (action === "supprimer" ? onSupprimer : onLancer)(video.id_element);
     } catch (e) {
-      setErreurSuppression(e?.message || "Impossible de supprimer la vidéo.");
+      setErreurAction(e?.message || messageParDefaut);
     } finally {
-      setEnSuppression(null);
+      setEnCours(null);
     }
   }
+
+  const occupe = (action, video) => enCours?.action === action && enCours?.id === video.id_element;
 
   const videosTriees = [...videos].sort((a, b) => a.position - b.position);
 
   return (
-    <section className="mt-8 w-full max-w-md" aria-labelledby="titre-playlist">
-      <h2 id="titre-playlist" className="text-2xl font-bold mb-4">
+    <section className={className} aria-labelledby="titre-playlist">
+      <h2 id="titre-playlist" className="text-xl font-bold text-pink-400 mb-4">
         Playlist ({videosTriees.length})
       </h2>
 
       {estCreateur && onAjouter && <FormulaireAjoutVideo onAjouter={onAjouter} />}
 
-      {peutSupprimer && erreurSuppression && (
+      {(peutSupprimer || peutLancer) && erreurAction && (
         <p className="text-red-400 text-sm mb-2" role="alert">
-          {erreurSuppression}
+          {erreurAction}
         </p>
       )}
 
@@ -59,10 +65,15 @@ function Playlist({
 
       {!chargement && !erreur && videosTriees.length > 0 && (
         <ol className="flex flex-col gap-3">
-          {videosTriees.map((video, index) => (
+          {videosTriees.map((video, index) => {
+            const estEnCours = video.id_element === idElementEnCours;
+            return (
             <li
               key={video.id_element}
-              className="flex items-center gap-3 border border-gray-700 rounded p-2"
+              aria-current={estEnCours ? "true" : undefined}
+              className={`flex items-center gap-3 border rounded p-2 ${
+                estEnCours ? "border-pink-500 bg-pink-500/10" : "border-gray-700"
+              }`}
             >
               <span className="w-6 text-center font-bold text-pink-400">
                 {index + 1}
@@ -75,24 +86,46 @@ function Playlist({
                 className="w-28 h-16 shrink-0 object-cover rounded bg-gray-800 text-[0px]"
               />
 
-              <p className="flex-1 font-medium line-clamp-2" title={video.titre}>
-                {video.titre}
-              </p>
+              <div className="flex-1 min-w-0">
+                <p className="font-medium line-clamp-2" title={video.titre}>
+                  {video.titre}
+                </p>
+                {estEnCours && (
+                  <span className="text-xs font-bold text-pink-400">En cours</span>
+                )}
+              </div>
 
-              {peutSupprimer && (
-                <button
-                  type="button"
-                  onClick={() => supprimer(video)}
-                  disabled={enSuppression !== null}
-                  aria-label={`Supprimer ${video.titre}`}
-                  title="Supprimer de la playlist"
-                  className="shrink-0 text-sm text-gray-400 hover:text-red-400 border border-gray-700 hover:border-red-400 rounded px-2 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {enSuppression === video.id_element ? "..." : "Supprimer"}
-                </button>
+              {(peutLancer || peutSupprimer) && (
+                <div className="shrink-0 flex flex-col gap-1">
+                  {peutLancer && (
+                    <button
+                      type="button"
+                      onClick={() => executer("lancer", video, "Impossible de lancer la vidéo.")}
+                      disabled={enCours !== null}
+                      aria-label={`Lancer ${video.titre}`}
+                      title="Lancer pour tout le salon"
+                      className="text-sm text-white bg-pink-500 hover:bg-pink-600 rounded px-2 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {occupe("lancer", video) ? "..." : "Lancer"}
+                    </button>
+                  )}
+                  {peutSupprimer && (
+                    <button
+                      type="button"
+                      onClick={() => executer("supprimer", video, "Impossible de supprimer la vidéo.")}
+                      disabled={enCours !== null}
+                      aria-label={`Supprimer ${video.titre}`}
+                      title="Supprimer de la playlist"
+                      className="text-sm text-gray-400 hover:text-red-400 border border-gray-700 hover:border-red-400 rounded px-2 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {occupe("supprimer", video) ? "..." : "Supprimer"}
+                    </button>
+                  )}
+                </div>
               )}
             </li>
-          ))}
+            );
+          })}
         </ol>
       )}
     </section>

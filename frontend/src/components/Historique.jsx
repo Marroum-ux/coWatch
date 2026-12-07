@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { urlMiniature } from "../utils/youtube";
 import { dateComplete, dateIso, dateRelative } from "../utils/dates";
 
-function Historique({ entrees = [], chargement = false, erreur = "" }) {
+function Historique({ entrees = [], chargement = false, erreur = "", className = "mt-8 w-full max-w-md" }) {
   const [maintenant, setMaintenant] = useState(() => Date.now());
 
   useEffect(() => {
@@ -15,8 +15,8 @@ function Historique({ entrees = [], chargement = false, erreur = "" }) {
   );
 
   return (
-    <section className="mt-8 w-full max-w-md" aria-labelledby="titre-historique">
-      <h2 id="titre-historique" className="text-2xl font-bold mb-4">
+    <section className={className} aria-labelledby="titre-historique">
+      <h2 id="titre-historique" className="text-xl font-bold text-pink-400 mb-4">
         Historique ({entreesTriees.length})
       </h2>
 

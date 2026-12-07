@@ -3,7 +3,7 @@ import axios from "axios";
 import Playlist from "../components/Playlist";
 import PlaylistSalon from "../components/PlaylistSalon";
 import socket from "../services/socket";
-import { EVENEMENTS } from "../services/evenements";
+import { EVENEMENTS, ACTIONS_VIDEO } from "../services/evenements";
 
 const videosExemple = [
   { id_element: 3, id_youtube: "kJQP7kiw5Fk", titre: "Luis Fonsi - Despacito ft. Daddy Yankee", position: 3 },
@@ -48,6 +48,20 @@ function rejoindreRoom(salonId, idParticipant, surReponse) {
     socket.once("connect", envoyer);
     socket.connect();
   }
+}
+
+function lancerSurLeServeur(idElement) {
+  return new Promise((resolve, reject) => {
+    const delai = setTimeout(
+      () => reject(new Error("Le lecteur vidéo (membre 2) ne répond pas encore.")),
+      3000
+    );
+    socket.emit(EVENEMENTS.VIDEO_COMMANDE, { action: ACTIONS_VIDEO.CHARGER, idElement }, (r) => {
+      clearTimeout(delai);
+      if (r?.ok) resolve();
+      else reject(new Error(r?.erreur || "Lancement refusé."));
+    });
+  });
 }
 
 function DemoServeurReel() {
@@ -138,6 +152,7 @@ function DemoServeurReel() {
           idSalle={session.idSalle}
           idParticipant={session.idParticipant}
           estCreateur={session.role !== "invite"}
+          onLancer={lancerSurLeServeur}
         />
       )}
     </div>
@@ -149,6 +164,7 @@ function PlaylistDemo() {
   const [estCreateur, setEstCreateur] = useState(true);
   const [serveurEnPanne, setServeurEnPanne] = useState(false);
   const [videos, setVideos] = useState(videosExemple);
+  const [idEnCours, setIdEnCours] = useState(null);
 
   async function ajouterVideo(idYoutube) {
     await attendre(600);
@@ -176,6 +192,14 @@ function PlaylistDemo() {
       throw new Error("Le serveur n'a pas pu supprimer la vidéo (erreur simulée).");
     }
     setVideos((liste) => liste.filter((v) => v.id_element !== idElement));
+  }
+
+  async function lancerVideo(idElement) {
+    await attendre(300);
+    if (serveurEnPanne) {
+      throw new Error("Le lecteur n'a pas pu lancer la vidéo (erreur simulée).");
+    }
+    setIdEnCours(idElement);
   }
 
   const propsSelonCas = {
@@ -217,6 +241,8 @@ function PlaylistDemo() {
         estCreateur={estCreateur}
         onAjouter={ajouterVideo}
         onSupprimer={supprimerVideo}
+        onLancer={lancerVideo}
+        idElementEnCours={idEnCours}
       />
 
       <DemoServeurReel />

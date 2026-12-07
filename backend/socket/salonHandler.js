@@ -1,4 +1,3 @@
-
 import {
   EVENEMENTS,
   ERREURS,
@@ -9,6 +8,10 @@ import {
   trouverSalon,
   trouverParticipantDansSalon,
 } from '../services/salonService.js';
+import { versPublic } from './participantPublic.js';
+
+// F02 (2.11) : état de la vidéo pour un participant qui arrive
+import { etatPourEnvoi } from './videoHandler.js';
 
 function envoyerListeParticipants(io, salonId) {
   const room = roomDuSalon(salonId);
@@ -30,7 +33,7 @@ function envoyerListeParticipants(io, salonId) {
 
   io.to(room).emit(
     EVENEMENTS.SALON_PARTICIPANTS,
-    [...participants.values()]
+    [...participants.values()].map(versPublic)
   );
 }
 
@@ -102,7 +105,7 @@ export function enregistrer(io, socket) {
           ) {
             io.to(roomDuSalon(ancienSalon)).emit(
               EVENEMENTS.PARTICIPANT_DECONNECTE,
-              ancienParticipant
+              versPublic(ancienParticipant)
             );
           }
 
@@ -133,11 +136,17 @@ export function enregistrer(io, socket) {
           participant: socket.data.participant,
         });
 
+        // F02 (2.11) : envoyer la vidéo en cours à celui qui arrive
+        const etatVideo = etatPourEnvoi(salonId);
+        if (etatVideo) {
+          socket.emit(EVENEMENTS.VIDEO_ETAT, etatVideo);
+        }
+
         // Notification d'arrivée
         if (!dejaPresent) {
           socket.to(roomDuSalon(salonId)).emit(
             EVENEMENTS.PARTICIPANT_CONNECTE,
-            socket.data.participant
+            versPublic(socket.data.participant)
           );
         }
 
@@ -173,7 +182,7 @@ export function enregistrer(io, socket) {
     ) {
       io.to(roomDuSalon(salonId)).emit(
         EVENEMENTS.PARTICIPANT_DECONNECTE,
-        participant
+        versPublic(participant)
       );
     }
 
