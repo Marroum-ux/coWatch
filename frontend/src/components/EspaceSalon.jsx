@@ -16,8 +16,18 @@ const INTERVALLE_SYNCHRO = 2000;
 const ETATS_ARRETES = [-1, 2, 5];
 
 function EspaceSalon({ salonId, idParticipant }) {
+  // F03 : clé de sauvegarde des messages du participant
+  const cleChat = `chat:${salonId}:${idParticipant}`;
   const [participants, setParticipants] = useState([]);
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState(() => {
+  try {
+    const sauvegarde = sessionStorage.getItem(cleChat);
+    const historique = sauvegarde ? JSON.parse(sauvegarde) : [];
+    return Array.isArray(historique) ? historique : [];
+  } catch {
+    return [];
+  }
+});
   const [message, setMessage] = useState("");
   const [notifications, setNotifications] = useState([]);
   const [erreur, setErreur] = useState("");
@@ -29,6 +39,15 @@ function EspaceSalon({ salonId, idParticipant }) {
   const videoActuelle = useRef(null); // identifiant YouTube déjà chargé
   const dernierEtat = useRef(null);   // 2.10 : dernier état reçu + heure de réception
   const etatLecteur = useRef(-1);     // 2.11 : dernier état du lecteur YouTube
+
+  // F03 : sauvegarder les messages après chaque modification
+useEffect(() => {
+  try {
+    sessionStorage.setItem(cleChat, JSON.stringify(messages));
+  } catch (error) {
+    console.error("Erreur de sauvegarde du chat :", error);
+  }
+}, [messages, cleChat]);
 
   // 2.10 : position où la vidéo devrait être maintenant
   function positionAttendue() {
